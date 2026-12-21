@@ -95,8 +95,10 @@ make dmg      # 创建 Apple Silicon DMG，挂载检查并生成 dist/SHA256SUMS
 
 ## 许可与致谢
 
+`lucas-522` 的原创部分采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)。该许可排除 Anthropic 及第 2 条所列的其他主体，允许其余使用者在遵守条款的前提下商用这些原创部分。第三方组件和模型各自适用原有许可。
+
 [Screen2TeX Student 104M](https://huggingface.co/wei2hu0/screen2tex-student-104m) 由 Wei Zhuo 提供，按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可使用。模型有非商业限制，构建脚本会保留原始说明和许可。仓库不包含模型权重。
 
 发布包内置 [CPython 3.13.18](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215) 和 [Codex CLI 0.179.0](https://github.com/openai/codex/releases/tag/rust-v0.179.0)。Python 依赖许可在应用内 `Contents/Resources/python/licenses`，Codex 的 Apache-2.0 许可和声明位于 InkTutor 的 `Contents/Resources/codex.LICENSE` 和 `codex.NOTICE`。
 
-[KaTeX](https://github.com/KaTeX/KaTeX)、[ONNX Runtime](https://github.com/microsoft/onnxruntime) 与其他依赖保留各自的许可。项目自有源码暂未指定开源许可证。
+[KaTeX](https://github.com/KaTeX/KaTeX)、[ONNX Runtime](https://github.com/microsoft/onnxruntime) 与其他依赖保留各自的许可。

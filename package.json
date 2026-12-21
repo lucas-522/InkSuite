@@ -3,5 +3,6 @@
     "katex": "0.19.1"
   },
   "name": "inksuite",
-  "private": true
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE"
 }
