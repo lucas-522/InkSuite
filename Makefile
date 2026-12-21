@@ -1,4 +1,4 @@
-.PHONY: setup build test smoke package
+.PHONY: setup build test smoke package dmg
 setup:
 	bash scripts/setup.sh
 build:
@@ -9,3 +9,5 @@ smoke:
 	bash scripts/smoke.sh
 package: build smoke
 	ditto -c -k --keepParent --norsrc dist/InkSuite dist/InkSuite-macOS.zip
+dmg: build
+	bash scripts/dmg.sh

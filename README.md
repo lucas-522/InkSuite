@@ -15,6 +15,14 @@
 
 手写公式识别、中文识别、预览和排版都可以在本机完成。AI 辅导默认关闭，可单独启用。
 
+## 安装测试版
+
+[下载 InkSuite v1.0.0-beta.1 · Apple Silicon DMG](https://github.com/lucas-522/InkSuite/releases/download/v1.0.0-beta.1/InkSuite-1.0.0-beta.1-arm64.dmg)　·　[发布说明与 SHA-256 校验文件](https://github.com/lucas-522/InkSuite/releases/tag/v1.0.0-beta.1)
+
+1. 在 Apple Silicon Mac 上使用 macOS 14 或更高版本。打开 DMG，把 **InkSuite 整个文件夹** 拖到右侧「应用程序」，复制完成后推出磁盘映像。
+2. 使用 [Homebrew](https://formulae.brew.sh/formula/python@3.13) 安装 Python 3.13（`brew install python@3.13`）。识别模型和 Python 依赖已经随包提供。若需导出 PDF，另装 [MacTeX](https://tug.org/mactex/)。
+3. 在「应用程序 → InkSuite」中打开 InkTeX。测试版使用本地临时签名，未经 Apple 公证。首次打开可能被 macOS 拦截，请核对来源并参阅 [Apple 的安全提示](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。
+
 ## 从源码安装
 
 在 Apple Silicon Mac 上构建，需要 macOS 14 或更高版本、Xcode Command Line Tools、Homebrew Python 3.13、Node.js 22.12 或更新版。导出 PDF 还需安装 [MacTeX](https://tug.org/mactex/)，包含 XeLaTeX、ctex、Fandol 和 TikZ。
@@ -67,6 +75,7 @@ open dist/InkSuite/InkTeX.app
 make test     # 源码测试、合成笔迹识别、离线服务模拟和 Swift 画布测试
 make smoke    # 构建后验证签名、应用内模型和 Python 入口，有 XeLaTeX 时编译示例
 make package  # 构建、验收并生成 dist/InkSuite-macOS.zip
+make dmg      # 创建 Apple Silicon DMG，挂载检查并生成 dist/SHA256SUMS
 ```
 
 - [InkTeX](apps/InkTeX) 使用 Swift、WebKit、Apple Vision、ONNX Runtime 和 KaTeX。

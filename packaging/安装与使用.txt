@@ -1,0 +1,40 @@
+InkSuite  ·  macOS 测试版
+
+安装
+
+1. 使用 Apple Silicon Mac 和 macOS 14 或更高版本。先保存手头的作业，退出旧版应用。
+2. 打开磁盘映像，将整个 InkSuite 文件夹拖入「应用程序」。三个应用需要在同一个文件夹中。复制完成后推出磁盘映像。
+3. 用 Homebrew 安装 Python 3.13，终端命令为 brew install python@3.13。手写公式识别、TeX 导出和 AI 接入需要这个版本。请保留 /opt/homebrew/bin/python3.13。
+4. 如需导出 PDF，请安装完整版 MacTeX。应用会查找 /Library/TeX/texbin/xelatex，并使用 ctex、Fandol 字体和 TikZ。
+5. 从「应用程序」中的 InkSuite 文件夹打开 InkTeX。
+
+下载来源与系统提示
+
+本测试版使用本地临时签名，没有 Developer ID 签名，也未经过 Apple 公证。macOS 可能拦截首次打开。请先核对下载来源和 Release 附带的 SHA256SUMS。若不确定，请停止安装。有关系统提示可参阅 Apple 官方说明。
+https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac
+
+快速上手
+
+InkTeX       手写公式，核对识别结果后按 ⌘↩ 加入作业。⌘S 保存带笔迹的 JSON 副本。
+InkBoard     直接进入大黑板。⌘B 切换作业页，⌘D 打开或收起草稿本。
+InkTutor     在编辑器里按 ⌘J 打开辅导窗。右上角 AI 可选择仅本机、ChatGPT 订阅或 OpenAI API Key。
+
+辅导与个人数据
+
+默认只在本机排队，需另行运行本地辅导程序才能获得回复。订阅入口需要先安装 Codex CLI 并运行 codex login，使用 ChatGPT 登录。API 入口由用户提供密钥，保存在 macOS 钥匙串，API 使用费另计。
+
+联网模式下，「提问」只发送输入的文字，「看一眼」只发送草稿本可见范围的笔迹图。每次均由用户主动触发。请勿发送无关的个人信息。模型可能给出错误结果，请自行核对。
+
+自动保存目录为 ~/Library/Application Support/InkSuite/。自动保存仅保留当前作业，请在切换作业前保存副本。旧版作业可通过 JSON 文件导入。
+
+模型许可
+
+随附的 Screen2TeX Student 104M 由 Wei Zhuo 提供，采用 CC BY-NC-SA 4.0 许可，仅限非商业使用。模型文件未经修改。原始许可见同目录的「模型许可.txt」，模型说明与原始许可也保留在 InkTeX.app/Contents/Resources/model/。KaTeX 和 Python 依赖的许可文件随各自组件保留。
+https://huggingface.co/wei2hu0/screen2tex-student-104m/tree/3319cbf24023f005d076999c6cc39e9e6ab71a3a
+https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans
+
+项目主页　https://github.com/lucas-522/InkSuite
+使用手册　https://github.com/lucas-522/InkSuite/blob/main/docs/InkTeX.md
+Python　   https://formulae.brew.sh/formula/python@3.13
+MacTeX　   https://tug.org/mactex/
+Codex　    https://developers.openai.com/codex/cli/

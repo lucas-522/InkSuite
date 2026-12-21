@@ -1,10 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-res="$PWD/dist/InkSuite/InkTeX.app/Contents/Resources"
-tutor="$PWD/dist/InkSuite/InkTutor.app/Contents/Resources"
+suite="${INK_SUITE_DIR:-$PWD/dist/InkSuite}"
+res="$suite/InkTeX.app/Contents/Resources"
+tutor="$suite/InkTutor.app/Contents/Resources"
 for name in InkTeX InkBoard InkTutor; do
-  codesign --verify --strict "dist/InkSuite/$name.app"
+  codesign --verify --strict "$suite/$name.app"
 done
 INK_RESOURCES="$res" python3.13 -B apps/InkTeX/test/symbol_preference.py
 echo '{"mode":"local","text":"demo"}' | python3.13 -I -B "$tutor/ai_worker.py" | \
