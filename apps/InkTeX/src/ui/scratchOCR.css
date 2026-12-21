@@ -1,0 +1,51 @@
+#scratch{grid-template-rows:56px minmax(0,1fr) 54px}
+#sDock,#sPanelTop,#sDock label,#sSymbols{display:flex;align-items:center;gap:7px}
+#sDock{border-top:1px solid var(--edge);background:var(--bar);padding:0 12px;font-size:13px;white-space:nowrap}
+#sDock .switch{background:var(--hover);gap:2px}
+#sDock .switch button{min-height:27px;padding:3px 10px;color:var(--sub)}
+#sDock .switch button.active{background:var(--bar);color:var(--mint)}
+#sDock label{gap:3px}
+#sDock input{margin:0}
+#sDest{max-width:120px;min-width:68px;cursor:pointer;background:transparent;border:0;padding:6px;color:inherit;font:600 13px -apple-system,sans-serif}
+#sDock #sAdd{background:var(--mint);color:var(--active);font-weight:600}
+#sOCR,#sCorrect,#sPreview{border-color:var(--edge)}
+#sFeedback{min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis;color:var(--sub);font-size:12px}
+#sGuide{position:absolute;pointer-events:none;top:15px;left:50%;transform:translateX(-50%);background:var(--mint);color:var(--active);font-size:13px;padding:8px 14px;border-radius:18px}
+#scratch.selecting #sZoom{visibility:hidden}
+#sPanel{position:absolute;bottom:76px;right:16px;width:clamp(360px,40vw,660px);max-height:calc(100% - 18px);display:flex;flex-direction:column;background:var(--bar);border:1px solid var(--edge);border-radius:14px;overflow:hidden;box-shadow:0 10px 30px #00161227}
+#sPanel[style*="left"]{bottom:auto;right:auto}
+#sPanel.large{width:80%;right:10%;bottom:6%;max-height:88%}
+#sPanelTop{flex:none;padding:4px 8px;cursor:grab;border-bottom:1px solid var(--edge);font-size:13px;gap:4px;touch-action:none}
+#sPanelTop button{min-height:28px;padding:4px 6px}
+#sPanelTop #sCopy{color:var(--mint)}
+#sPanelTop span{display:flex}
+#sOutput{min-height:55px;max-height:28vh;overflow:auto;user-select:text;-webkit-user-select:text;font-size:18px;padding:14px;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+#sOutput .katex-display{margin:.3em 0;white-space:nowrap;min-width:max-content}
+#sPanel.large #sOutput{max-height:60vh;font-size:25px}
+#sOutput.invalid{color:#ed946c;font-size:14px}
+#sOutput svg.drawing{display:block;max-height:22vh;background:#fff;border-radius:6px;width:100%;padding:5px}
+#sEditor{flex:none;padding:6px 10px 10px}
+#sCode{resize:vertical;font:14px/1.5 ui-monospace,monospace;display:block;height:78px;max-height:20vh;background:var(--hover);color:inherit}
+#sSymbols{margin-top:7px;gap:4px;flex-wrap:wrap}
+#sSymbols button{font-size:12px;padding:4px 6px;min-height:26px;border-color:var(--edge)}
+#scratch:not([hidden])~#toast{bottom:72px}
+@media(max-width:1160px){
+ #sDock{gap:5px;padding:0 7px}
+ #sDock button,#sDock .switch button{padding-inline:6px}
+ #sDock button svg{display:none}
+ #sDest{max-width:82px}
+}
+#mixLabel{display:flex;align-items:center;gap:3px;font-size:12px;white-space:nowrap;color:#526a68;cursor:pointer}
+#board #mixLabel{color:var(--sub);font-size:13px}
+.workspace .line2{flex-wrap:wrap}
+#board .dock #boardOCR{white-space:nowrap}
+@media(max-width:1100px){
+ #board #boardOCR{gap:4px}
+ #board .dock button{padding-inline:5px}
+ #board .dock button svg{display:none}
+ #sDock{font-size:12px}
+}
+#scratch.selecting #sHint{display:none}
+#scratch.selecting #scratchCanvas{cursor:crosshair!important}
+#sGuide{opacity:.88}
+#symbols button:nth-child(n+11){font:12px -apple-system,sans-serif}

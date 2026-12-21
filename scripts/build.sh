@@ -1,0 +1,67 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export MACOSX_DEPLOYMENT_TARGET=14.0
+export COPYFILE_DISABLE=1
+if [[ ! -d .build/py/onnxruntime || ! -f node_modules/katex/dist/katex.min.js ]]; then
+  echo "Run make setup first." >&2
+  exit 1
+fi
+(cd .build/model && shasum -a 256 -c ../../scripts/model.sha256)
+mkdir -p dist .build/icons
+tmp="$(mktemp -d "$PWD/.build/stage.XXXXXXXX")"
+trap 'rm -rf "$tmp"' EXIT
+out="$tmp/InkSuite"
+compile() { swiftc -swift-version 5 -O "$@"; }
+katex() {
+  mkdir -p "$1"
+  cp -R node_modules/katex/dist/{fonts,katex.min.css,katex.min.js} node_modules/katex/LICENSE "$1/"
+}
+compile apps/InkTeX/src/icon.swift -o "$tmp/icon"
+compile apps/InkTutor/Icon.swift -o "$tmp/tutor-icon"
+for name in InkTeX InkBoard InkTutor; do
+  echo "Building $name"
+  app="$out/$name.app"
+  res="$app/Contents/Resources"
+  src="apps/$name"
+  if [[ "$name" == InkTeX ]]; then src="$src/src"; fi
+  bin="$app/Contents/MacOS/$name"
+  icons="$tmp/$name.iconset"
+  mkdir -p "$res" "$icons" "$app/Contents/MacOS"
+  cp "$src/Info.plist" "$app/Contents/"
+  plutil -lint "$app/Contents/Info.plist"
+  case "$name" in
+    InkTeX)
+      compile "$src/main.swift" -o "$bin"
+      "$tmp/icon" "$icons"
+      mkdir -p "$res/ui" "$res/model" "$res/py"
+      cp "$src/"*.py "$res/"
+      cp "$src/ui/"*.{css,js,html} "$res/ui/"
+      katex "$res/ui/katex"
+      while read -r _ file; do cp ".build/model/$file" "$res/model/"; done < scripts/model.sha256
+      rsync -a --exclude=__pycache__ --exclude=tests --exclude=test --exclude=tools --exclude=transformers \
+        .build/py/{numpy*,onnxruntime*,PIL,pillow*,packaging*,flatbuffers*,google,protobuf*,sympy*,mpmath*} "$res/py/"
+      ;;
+    InkBoard)
+      compile "$src/main.swift" -o "$bin"
+      "$tmp/icon" "$icons" --board
+      ;;
+    InkTutor)
+      compile "$src/"{AI,InkReview,Tutor}.swift -o "$bin"
+      "$tmp/tutor-icon" "$icons"
+      cp "$src/"{ai_worker.py,answer_text.py,bridge.py,history.py,notice_log.py,observe.py,card.html} "$res/"
+      katex "$res/katex"
+      ;;
+  esac
+  iconutil -c icns "$icons" -o "$res/AppIcon.icns"
+  cp "$icons/icon_128x128@2x.png" ".build/icons/$name.png"
+  codesign --force --sign - "$app"
+  codesign --verify --strict "$app"
+done
+# Preserve any other files users may have added to dist/InkSuite.
+mkdir -p dist/InkSuite
+for name in InkTeX InkBoard InkTutor; do
+  if [[ -e "dist/InkSuite/$name.app" ]]; then mv "dist/InkSuite/$name.app" "$tmp/old-$name.app"; fi
+  mv "$out/$name.app" dist/InkSuite/
+done
+echo "Built dist/InkSuite"

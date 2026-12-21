@@ -1,0 +1,51 @@
+/* The canvas always gets the entire middle row. Recognition never reflows it. */
+body.onBoard header,body.onBoard main{display:none}
+#board{--board:#133b36;--chalk:#f4fbf6;--sub:#a2c3b9;--bar:#0e2d2b;--edge:#ffffff21;--control:#ffffff13;--mint:#a3efce;--active:#173f35;--accent:#a3efce;--dots:#d5fff313;position:fixed;inset:0;display:grid;grid-template-rows:56px minmax(0,1fr) 72px;background:var(--board);color:var(--chalk);color-scheme:dark}
+#board.day{--board:#fdfdf9;--chalk:#18322f;--sub:#526a66;--bar:#f0f5f2;--edge:#19382c22;--control:#0d533514;--mint:#126857;--active:#fff;--accent:#126857;--dots:#11322d1c;color-scheme:light}
+.rail,.dock,.boardLeft,.boardRight,#boardOCR,#boardActions,#boardTools{display:flex;align-items:center;gap:8px}
+.rail,.dock{padding:0 14px;background:var(--bar);justify-content:space-between;position:relative;z-index:1}
+.rail{border-bottom:1px solid var(--edge)}
+.divider{display:block;height:19px;width:1px;background:var(--edge);margin:0 3px}
+#board button{color:inherit;border-radius:9px;min-height:34px}
+#board button:hover:not(:disabled){background:var(--control)}
+#board button:focus-visible,#board select:focus-visible{outline-color:var(--mint)}
+#board button.small{width:34px;height:34px}
+#board button.active,#board #commit,#board #editToggle[aria-expanded=true]{background:var(--mint);color:var(--active)}
+#board #commit:hover:not(:disabled),#board button.active:hover{opacity:.91}
+#board button:disabled{opacity:.38}
+#board .tools{padding:0;gap:4px;border:none}
+#board .tools .grow{flex:none;width:1px;height:19px;background:var(--edge);margin:0 6px}
+#board .tools .small svg{height:19px;width:19px}
+#board .tools #widths{padding:0 0 0 8px;margin-left:5px}
+
+#boardQuestions{border:0;background:transparent;color:inherit;max-width:125px;font:600 14px -apple-system,"PingFang SC",sans-serif;padding:5px;cursor:pointer;text-overflow:ellipsis}
+#boardBack{padding:6px;gap:2px;color:var(--sub)}
+#board #modes{background:var(--control);padding:3px;gap:1px}
+#board #modes button{padding:3px 11px;min-height:27px;color:var(--sub);font-size:13px}
+#board #modes button.active{background:var(--bar);color:var(--mint);box-shadow:0 1px 3px #0001;border-radius:6px}
+#blackboard{min-height:0;min-width:0;position:relative;overflow:hidden}
+#board #surface{position:absolute;inset:0;aspect-ratio:auto;background:radial-gradient(circle at center,var(--dots) 1px,transparent 1.2px) center/26px 26px}
+#board #guide,#board #hint2,#board #feedback,#board #autolabel{color:var(--sub)}
+#board #hint{font-size:20px;letter-spacing:.05em;font-weight:500}
+#board #hint2{font-size:13px}
+#board #feedback{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#board #autolabel{white-space:nowrap;font-size:13px;cursor:pointer}
+#board #recognize,#board #editToggle{background:transparent;border:1px solid var(--edge);color:var(--chalk);font-size:13px}
+#board .dock{border-top:1px solid var(--edge);gap:15px;min-width:0}
+#board #boardActions{flex:none}
+#board #discard{font-size:12px;color:var(--sub);padding:4px}
+#board #commit{height:40px;font-size:14px}
+#correction{color-scheme:light;--edge:#d7e1dd;--accent:#13675a;position:absolute;z-index:2;bottom:82px;right:14px;width:min(580px,75vw);max-height:60vh;overflow:auto;background:white;color:#203d35;box-shadow:0 8px 40px #04161233;border:1px solid var(--edge);border-radius:15px;padding:12px 16px 15px}
+#correction .entry{margin:0 0 8px;padding-right:82px}
+#board #collapse{position:absolute;right:14px;top:12px;color:var(--accent)}
+#board #correction button:hover{background:#e4efeb}
+#correction #code{min-height:84px;max-height:31vh}
+#board #symbols{gap:5px}
+body.onBoard #toast{bottom:92px;z-index:4;color:#194239;background:#e0f8ed}
+@media(max-width:1180px){
+ .rail,.dock{padding:0 10px}.boardLeft,.boardRight{gap:3px}
+ #board .tools{gap:2px}#boardQuestions{max-width:98px}
+ #board #modes button{padding:4px 8px}
+ #board .dock{gap:6px}#boardOCR,#boardActions{gap:6px}
+}
+@media(max-height:750px){#board{grid-template-rows:50px minmax(0,1fr) 64px}#correction{bottom:72px}}

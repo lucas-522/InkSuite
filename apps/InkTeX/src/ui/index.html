@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="katex/katex.min.css"><link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="board.css"><link rel="stylesheet" href="float.css"><link rel="stylesheet" href="actions.css"><link rel="stylesheet" href="scratch.css"><link rel="stylesheet" href="scratchOCR.css"><title>InkTeX</title></head>
+<body>
+<header>
+<div id="brand"><svg viewBox="0 0 36 36" width="33" height="33"><rect x="1" y="1" width="34" height="34" rx="10" fill="#145f53"/><path d="M7 25 C16 26 15 9 21 8 C27 7 11 30 21 25 L29 19 M10 16 L25 16" stroke="#fff" stroke-width="2.3" fill="none" stroke-linecap="round"/><circle cx="27" cy="10" r="2.2" fill="#efb663"/></svg>InkTeX</div>
+<button id="new" data-ico="plus">新建</button><button id="open" data-ico="folder">打开</button><button id="save" data-ico="save" title="含原始笔迹的 JSON 作业文件 ⌘S">保存副本</button>
+<span class="grow"></span><small id="status">本机草稿</small>
+<button id="paperScratch" data-ico="pen" title="打开草稿本　⌘D">草稿本</button><button id="paperKeys" class="keyGuide" title="M6 按键速查　⌘/">M6</button><button id="help" class="small" data-ico="help" title="使用帮助"></button>
+<button id="tex" class="line" data-ico="code">导出 .tex</button><button id="pdf" class="primary" data-ico="download">导出 PDF</button>
+</header>
+<main>
+<aside>
+<div class="eyebrow">作业信息</div>
+<div class="fields">
+<label>标题<input id="title" placeholder="数学作业" maxlength="72"></label>
+<label>课程<input id="course" placeholder="如 高等数学" maxlength="42"></label>
+<label>姓名<input id="name" placeholder="选填" maxlength="36"></label>
+<label>学号<input id="number" placeholder="选填" maxlength="32"></label>
+<label>日期<input id="date" placeholder="选填" maxlength="32"></label>
+</div>
+<div class="qtop"><div class="eyebrow">题目</div><button class="small" id="addQ" title="下一题 ⌘⇧N" data-ico="plus"></button></div>
+<nav id="list"></nav>
+<button id="sample" data-ico="book">查看示例作业</button>
+</aside>
+<section class="workspace">
+<div class="row heading"><input id="qname" aria-label="题目名称" maxlength="90" title="点击修改题号或标题"><button id="deleteQ" title="删除本题" class="small" data-ico="trash"></button><span class="grow"></span><button class="primary" id="boardOpen" data-ico="board" title="打开大黑板 ⌘B">大黑板</button></div>
+<div class="row line2"><div id="modes" class="switch"><button data-mode="math">公式</button><button data-mode="text">中文说明</button><button data-mode="figure">插图</button></div><span class="grow"></span><label id="mixLabel" title="中数混排试用。中文词组和公式之间请留一字空隙"><input type="checkbox" id="mixed">混排</label><label id="rowLabel" title="按笔画位置逐行识别。矩阵或分段函数可关闭此项。"><input id="multi" type="checkbox" checked>自动分行</label><label id="autolabel"><input id="auto" type="checkbox" checked>停笔识别</label></div>
+<div class="pad">
+<div class="tools row" id="tools">
+<button class="small" id="pen" data-ico="pen" title="画笔 P"></button><button class="small" id="eraser" data-ico="eraser" title="整笔擦除 E"></button>
+<label id="widths" title="调整新笔画粗细"><span id="tipDot"><i></i></span><input type="range" min="0.6" max="8" step="0.1" value="1.9" id="penSize" aria-label="笔画粗细"><output id="sizeValue" for="penSize">1.9</output></label>
+<span class="grow"></span>
+<button id="undo" class="small" data-ico="undo" title="撤销笔迹 ⌘Z"></button><button class="small" id="redo" data-ico="redo" title="重做笔迹 ⇧⌘Z"></button><button class="small" id="wipe" data-ico="trash" title="清空画布，可撤销"></button></div>
+<div id="surface"><canvas width="1920" height="960" id="canvas"></canvas>
+<div id="guide"><div id="hint">在这里手写公式</div><small id="hint2">用数位笔或鼠标书写，分式可上下排列</small></div></div>
+<div class="row foot"><small id="feedback" role="status"></small><span class="grow"></span><button id="recognize" data-ico="scan" title="立即识别当前笔迹，手动校对过会先询问">立即识别 R</button></div></div>
+<div id="editzone">
+<div class="row entry"><b id="editorlabel">LaTeX 校对</b><span class="grow"></span><button id="copy" data-ico="copy">复制</button></div>
+<textarea id="code" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="在此输入或修改公式主体，不需要 $ 符号"></textarea>
+<div id="symbols"></div>
+<div id="result"></div>
+</div>
+<div class="row bottom"><button id="discard">放弃本条</button><span class="grow"></span><button id="commit" class="primary" data-ico="add">加入作业　⌘↵</button></div>
+</section>
+<section class="preview">
+<div class="row previewhead"><b>作业预览</b><span id="count"></span><span class="grow"></span><button class="small" id="prevPage" title="预览上翻" data-ico="up"></button><button class="small" id="nextPage" title="预览下翻" data-ico="down"></button><button class="small" id="focus" title="展开预览" data-ico="expand"></button></div>
+<div class="scroll" id="scroller" tabindex="0" aria-label="作业预览，可上下拖动或按方向键翻阅"><article id="paper"></article></div>
+</section>
+</main>
+<section id="board" hidden aria-label="大黑板">
+<div class="rail">
+ <div class="boardLeft"><button id="boardBack" data-ico="back" title="返回作业 ⌘B">作业</button>
+ <span class="divider"></span><select id="boardQuestions" aria-label="切换题目"></select>
+ <button id="boardNext" class="small" data-ico="plus" title="添加下一题"></button></div>
+ <div id="boardTools"></div>
+ <div class="boardRight"><div id="boardModes"></div><span class="divider"></span>
+ <button id="boardScratch" title="打开草稿本　⌘D">草稿本</button><button id="boardKeys" class="keyGuide" title="M6 按键速查　⌘/">M6</button><button id="light" class="small" data-ico="sun" title="切换白板或黑板"></button>
+ <button id="maximize" class="small" data-ico="expand" title="切换系统全屏"></button></div>
+</div>
+<div id="blackboard">
+ <section id="livePreview" aria-label="识别预览" hidden>
+  <div id="previewBar">
+   <span id="grip" data-ico="grip"></span><strong id="previewLabel">识别预览</strong>
+   <span class="grow"></span>
+   <button id="quickCopy" data-ico="copy" title="复制 LaTeX　⌘⇧C"><span>复制 LaTeX</span></button>
+   <button id="quickEdit" data-ico="code" title="校对">校对</button>
+   <button id="zoomPreview" data-ico="expand" title="放大预览"></button>
+   <button id="hidePreview" data-ico="minus" title="收起预览"></button>
+  </div>
+  <div id="resultViewport" tabindex="0" aria-label="识别内容，双击放大，右键更多操作"></div>
+  <div id="resizePreview" title="拖动左上角等比缩放"></div>
+ </section>
+</div>
+<div class="dock">
+ <div id="boardOCR"></div>
+ <div id="readout"></div>
+ <button id="showPreview" data-ico="preview" aria-controls="livePreview" aria-expanded="false">预览</button>
+ <div id="boardActions"><button id="editToggle" data-ico="code" aria-expanded="false">校对</button></div>
+</div>
+<div id="correction" hidden><button id="collapse" title="收起校对面板" data-ico="down">收起</button></div>
+</section>
+<section id="scratch" aria-label="草稿本" hidden>
+  <div class="scratchBar">
+    <button id="leaveScratch" data-ico="back" title="返回　⌘D">返回</button>
+    <strong>草稿本</strong><span class="divider"></span>
+    <button id="sPen" data-ico="pen" title="画笔 P">画笔</button>
+    <button id="sErase" data-ico="eraser" title="整笔擦除 E">橡皮</button>
+    <button id="sPan" data-ico="hand" title="拖动画布 H，也可按住空格拖动">抓手</button>
+    <label title="草稿笔粗细"><input type="range" id="sWidth" aria-label="草稿笔粗细" min="0.6" max="8" step="0.1" value="1.9"><output id="sWidthValue">1.9</output></label>
+    <button id="sUndo" class="small" data-ico="undo" title="撤销　⌘Z"></button>
+    <button id="sRedo" class="small" data-ico="redo" title="重做　⇧⌘Z"></button>
+    <span class="grow"></span><small id="sStatus" role="status"></small>
+    <button id="tutor" title="打开 InkTutor　⌘J">辅导</button>
+    <button id="sClear" data-ico="trash" title="清空全部草稿，可撤销">清空</button>
+    <button id="sKeys" class="keyGuide" title="M6 按键速查　⌘/">M6</button>
+  </div>
+  <div id="scratchArea">
+    <canvas id="scratchCanvas"></canvas>
+    <div id="sHint"><strong>随手写，随处算</strong><span>按住空格拖动，或选「抓手」用笔平移</span><span>写好后按 R，用笔圈出要识别的部分</span></div>
+    <div id="sGuide" hidden>沿要识别的内容画一圈，抬笔完成 · Esc 取消</div>
+    <section id="sPanel" hidden aria-label="草稿识别预览">
+      <div id="sPanelTop">
+        <span data-ico="grip"></span><b id="sLabel">识别预览</b><span class="grow"></span>
+        <button id="sCopy" data-ico="copy">复制</button>
+        <button id="sEdit" data-ico="code">校对</button>
+        <button id="sExpand" data-ico="expand" title="放大或还原预览"></button>
+        <button id="sHide" data-ico="minus" title="收起预览"></button>
+      </div>
+      <div id="sOutput" tabindex="0"></div>
+      <div id="sEditor" hidden>
+        <textarea id="sCode" spellcheck="false" autocorrect="off" autocapitalize="off" aria-label="草稿校对"></textarea>
+        <div id="sSymbols"></div>
+      </div>
+    </section>
+    <div id="sZoom">
+      <button id="sMinus" data-ico="minus" title="缩小　⌘-"></button>
+      <button id="sActual" title="恢复原大">100%</button>
+      <button id="sPlus" data-ico="plus" title="放大　⌘="></button>
+      <span class="divider"></span><button id="sFit" data-ico="expand" title="显示全部笔迹　⌘0">全览</button>
+    </div>
+  </div>
+  <div id="sDock">
+    <div id="sModes" class="switch">
+      <button data-kind="math">公式</button><button data-kind="text">中文说明</button><button data-kind="figure">插图</button>
+    </div>
+    <button id="sNew" title="保留画布，取消当前选择和识别结果" hidden>取消选区</button>
+
+    <label id="sMixLabel" title="中数混排试用。中文词组和公式之间请留一字空隙"><input type="checkbox" id="sMixed">混排</label><label id="sMultiLabel"><input id="sMulti" type="checkbox" checked>自动分行</label>
+
+    <button id="sOCR" data-ico="scan" title="按一次，用笔圈出内容，抬笔识别 R">识别 R</button>
+    <span class="grow" id="sFeedback" role="status"></span>
+    <button id="sPreview" data-ico="preview" title="显示或隐藏识别结果">预览</button>
+    <button id="sCorrect" data-ico="code">校对</button>
+    <select id="sDest" aria-label="加入作业的目标题目"></select>
+    <button id="sAdd" data-ico="add" title="加入所选题目，保留草稿笔迹　⌘↵">加入作业</button>
+  </div>
+</section>
+<div id="actionsMenu" role="menu" tabindex="-1" hidden></div>
+<dialog id="dialog" aria-labelledby="dialogTitle" aria-describedby="dialogBody"><h2 id="dialogTitle"></h2><div id="dialogBody"></div><div class="row"><span class="grow"></span><button id="cancel">取消</button><button id="agree" class="primary">确定</button></div></dialog>
+<div id="toast" role="alert"></div>
+<script src="katex/katex.min.js"></script><script src="align.js"></script><script src="viewport.js"></script><script src="projection.js"></script><script src="hotkeys.js"></script><script src="app.js"></script><script src="preview.js"></script><script src="tablet.js"></script><script src="frame.js"></script><script src="float.js"></script><script src="actions.js"></script><script src="plane.js"></script><script src="lasso.js"></script><script src="fitink.js"></script><script src="scratchOCR.js"></script><script src="scratch.js"></script><script src="board.js"></script></body></html>

@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' 'unsafe-inline'"><link rel="stylesheet" href="katex/katex.min.css">
+<style>
+html,body{margin:0;background:#102725;color:#f2f8f7;color-scheme:dark}main{font:16px/1.55 -apple-system,'PingFang SC',sans-serif;word-break:break-word;white-space:pre-wrap;padding:0 4px 1px}
+.katex{font-size:1.085em}.katex-display{margin:9px 0;color:#acf5d9;font-size:1.09em;overflow:auto hidden;padding:3px 0;white-space:nowrap}
+.eq+br{display:none}.eq{display:block;overflow-x:auto} .katex-error{color:#ffd2a1!important}
+</style><main></main><script src="katex/katex.min.js"></script><script>
+function paint(txt){
+ const box=document.querySelector('main');box.replaceChildren()
+ for (const s of txt.split(/(\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$\$[\s\S]*?\$\$|\$[^\n$]+\$)/g)){
+   let d=s.startsWith('\\[')||s.startsWith('$$'),inline=s.startsWith('\\(')||s.startsWith('$')
+   if(!d&&!inline){box.append(document.createTextNode(s));continue}
+   let k=s[0]==='$'&&!d?1:2, span=document.createElement('span');if(d)span.className='eq'
+   katex.render(s.slice(k,-k),span,{displayMode:d,throwOnError:false,trust:false,strict:'ignore',maxExpand:300,maxSize:8,output:'htmlAndMathml'});box.append(span)
+ }
+ window.scrollTo(0,0)
+}
+new ResizeObserver(()=>window.webkit.messageHandlers.height.postMessage(document.querySelector('main').offsetHeight)).observe(document.querySelector('main'))
+</script></html>

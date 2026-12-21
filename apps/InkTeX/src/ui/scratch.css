@@ -1,0 +1,41 @@
+#scratch{--bg:#123832;--bar:#0d2d29;--dots:#d5fff31b;--mint:#a3efce;--accent:var(--mint);--sub:#a4c6ba;--edge:#ffffff26;--hover:#ffffff14;--active:#113b34;display:grid;position:fixed;inset:0;z-index:5;grid-template-rows:56px minmax(0,1fr);color:#f4fbf6;background:var(--bg)}
+#scratch.day{--bg:#fdfdf9;--bar:#eff6f3;--dots:#11322d22;--mint:#126857;--sub:#526a66;--edge:#17382824;--hover:#15453612;--active:#fff;color:#18322f}
+.scratchBar,#sZoom,.scratchBar label{display:flex;align-items:center;gap:6px}
+.scratchBar{background:var(--bar);padding:0 15px;border-bottom:1px solid var(--edge)}
+#scratch button{color:inherit;min-height:34px}
+#scratch button:hover:enabled{background:var(--hover)}
+#scratch button.active,#scratch button.active:hover{background:var(--mint);color:var(--active)}
+#scratch strong{font-size:16px;font-weight:600;margin:0 8px}
+#scratchArea{position:relative;min-height:0;overflow:hidden}
+#scratchCanvas{display:block;width:100%;height:100%;touch-action:none;background-image:radial-gradient(circle,var(--dots) 1px,transparent 1.3px)}
+#sHint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;pointer-events:none;color:var(--sub);font-size:14px}
+#sHint strong{font-size:20px;letter-spacing:.03em;margin-bottom:5px}
+#sZoom{position:absolute;bottom:16px;right:16px;border:1px solid var(--edge);border-radius:14px;box-shadow:0 5px 22px #00191221;background:var(--bar);padding:5px;gap:2px}
+#sActual{min-width:60px;font-variant-numeric:tabular-nums}
+#sClear,#sKeys,#board #boardScratch{border-color:var(--edge)}
+#sWidth{width:105px;margin:0;padding:0;border:none;box-shadow:none;accent-color:var(--mint)}
+.scratchBar label{margin:0 6px;font-size:12px;font-variant-numeric:tabular-nums}
+#sWidthValue{min-width:22px}
+#sStatus{color:var(--sub);margin-right:10px}
+#board #boardScratch,#paperScratch{color:var(--accent)}
+#scratch:not([hidden])~#toast{z-index:7;bottom:22px}
+@media(max-width:1100px){
+ #board #boardScratch{padding-inline:7px}
+ #board .rail{padding:0 6px;gap:3px}
+ #board .rail .divider,#board .tools .grow{display:none}
+ #board #boardQuestions{max-width:77px}
+ #board .tools .small{width:30px}
+ #board #penSize{width:60px}
+ #board .boardRight,#board .boardLeft{gap:2px}
+ header{gap:4px;padding:0 10px}
+ header #brand{width:120px}
+ header button{padding-inline:7px}
+ #sStatus{font-size:11px}
+}
+@media(max-width:1150px) {
+ .scratchBar {gap:4px;padding-inline:8px}
+ .scratchBar button {padding-inline:7px}
+ .scratchBar strong {display:none}
+ #sWidth {width:70px}
+ #sStatus {margin-right:2px;max-width:8em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
