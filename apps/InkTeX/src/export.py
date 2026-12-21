@@ -1,7 +1,6 @@
 """Convert structured blocks into a self-contained UTF-8 document for XeLaTeX."""
-import re, sys, json, math, os, subprocess
+import re, sys, json, math
 from pathlib import Path
-TEX='/Library/TeX/texbin/xelatex'
 HEADER=r"""\documentclass[UTF8,fontset=fandol,zihao=-4,a4paper]{ctexart}
 \usepackage[margin=23mm,footskip=12mm]{geometry}
 \usepackage{amsmath,amssymb,mathtools,bm,tikz,fancyhdr}
@@ -81,23 +80,12 @@ def document(doc):
                 else: raise ValueError('未知内容类型')
             except ValueError as err:raise ValueError(q['title']+'：'+str(err))
     return '\n'.join(lines+['\\end{document}\n'])
-def compile_doc(doc,fmt):
-    source=document(doc)
-    Path('main.tex').write_text(source,encoding='utf8')
-    if fmt=='tex':return
-    env={'PATH':'/Library/TeX/texbin:/usr/bin:/bin','HOME':str(Path.home()),'openin_any':'p','openout_any':'p','LANG':'en_US.UTF-8'}
-    p=subprocess.run([TEX,'-no-shell-escape','-interaction=nonstopmode','-halt-on-error','-file-line-error','main.tex'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=40,env=env)
-    log=p.stdout.decode(errors='replace')
-    if p.returncode:
-        msg=re.search(r'main\.tex:(\d+): (.*)',log)
-        if msg:
-            line=int(msg[1]);context=source.splitlines()[max(0,line-4):line]
-            raise ValueError('排版出错，检查 '+(' '.join(context))[:105]+' · '+msg[2][:100])
-        raise ValueError('XeLaTeX 编译失败：'+log[-200:])
-    if 'Missing character:' in log:raise ValueError('存在字体无法显示的字符，请改用 LaTeX 命令：'+log.split('Missing character:')[1].split('\n')[0][:85])
-    if re.search(r'Overfull \\hbox \((?:[1-9]\d+|\d{3,})\.',log):raise ValueError('有一行超出页边距，请将较长的公式拆成两行')
 if __name__=='__main__':
     try:
-        req=json.load(sys.stdin);compile_doc(req['doc'],req['format'])
+        req=json.load(sys.stdin)
+        if req['format'] != 'tex':
+            raise ValueError('该工具只导出 TeX 源码')
+        Path('main.tex').write_text(document(req['doc']), encoding='utf8')
         print('{}')
-    except Exception as e:print(json.dumps({'error':str(e)[:300]}))
+    except Exception as e:
+        print(json.dumps({'error':str(e)[:300]}))

@@ -41,23 +41,37 @@ let green=NSColor(srgbRed:0.52,green:0.94,blue:0.78,alpha:1)
 let faint=NSColor(srgbRed:0.72,green:0.83,blue:0.81,alpha:1)
 class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessageHandler {
     let base=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/InkSuite/Tutor")
-    var ai=NSButton(), busy=false
+    var ai=NSButton(), autoButton=NSButton(), busy=false
+    var gate=AutoGate(), autoInFlight=false, manualReceipt=false
+    var progress="",lastSent=""
+    var feedback="", feedbackUntil=Date.distantPast
     @objc func configure() {
         guard !busy && captures==0 else { return }
-        TutorSettings().show()
-        lookError=""; err=""; lastFrame=nil
+        gate.stop()
+        let defaults=UserDefaults.standard
+        TutorSettings().show(first:!defaults.bool(forKey:"hasSeenSetup"))
+        defaults.set(true,forKey:"hasSeenSetup")
+        lookError=""; err=""; lastFrame=nil;feedback=""
         render()
     }
-    func request(text:String="",png:Data?=nil) {
+    func request(text:String="",png:Data?=nil,automatic:Bool=false) {
         let mode=TutorMode.selected
         guard mode != .local, !busy else {return}
-        busy=true;lookError="";err="";render()
+        autoInFlight=automatic;manualReceipt=false
+        busy=true;lookError="";err="";feedback="";render()
         DispatchQueue.global(qos:.userInitiated).async {
-            let problem=TutorRequest.run(mode:mode,text:text,png:png)
+            let reply=TutorRequest.run(mode:mode,text:text,png:png,automatic:automatic)
             DispatchQueue.main.async {
-                self.busy=false
-                self.lookError=problem ?? ""
-                if problem==nil {
+                self.busy=false;self.autoInFlight=false
+                if automatic {self.lastFrame=nil}
+                if automatic && self.gate.remaining==0 {self.temporary("已达本次上限，自动辅导已停止")}
+                switch reply {
+                case .failed(let message):
+                    self.gate.stop()
+                    self.lookError=message
+                case .quiet:
+                    if self.manualReceipt {self.temporary("看过了，继续。")}
+                case .posted:
                     if !text.isEmpty && self.edit.string.trimmingCharacters(in:.whitespacesAndNewlines)==text {
                         self.edit.string=""
                         if self.asking {self.toggleAsk()}
@@ -79,9 +93,11 @@ class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessage
     let receipt=Label(labelWithString:"")
     var notice: String {
         if !lookError.isEmpty { return lookError }
-        if busy { return "已发送，等待回复…" }
+        if busy { return autoInFlight ? (manualReceipt ? "已合并查看，等待回复…" : "正在检查新笔迹…") : "已发送，等待回复…" }
+        if feedbackUntil>Date() && !feedback.isEmpty {return feedback}
         if captures>0 { return "正在读取这一屏笔迹…" }
         if mergedUntil>Date() { return "已合并连续点按，沿用上一次查看" }
+        if gate.enabled {return progress}
         if TutorMode.selected == .local && pending>0 {
             return connected ? "已提交 \(pending) 次草稿查看，等待点评" : "草稿已暂存 \(pending) 次，等待本地辅导程序"
         }
@@ -105,15 +121,25 @@ class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessage
         count.stringValue=state+"  ·  "+String(index+1)+" / "+String(items.count)
         receipt.stringValue=notice
         receipt.textColor=lookError.isEmpty && connected ? green : NSColor(srgbRed:1,green:0.82,blue:0.57,alpha:1)
-        look.title=busy ? "等待中" : "看一眼"
+        autoButton.title=gate.enabled ? "停止 · \(gate.remaining)" : "自动"
+        autoButton.contentTintColor=gate.enabled ? .systemOrange : green
+        autoButton.isEnabled=gate.enabled || (!busy && captures==0)
+        look.title=busy && !autoInFlight ? "等待中" : "看一眼"
         ai.isEnabled = !busy && captures==0
-        look.isEnabled = !busy
+        look.isEnabled = !busy || (autoInFlight && -lastTap.timeIntervalSinceNow < InkReview.doubleTap)
         send.isEnabled = !busy && captures==0
         edit.isEditable = !busy
         status.stringValue=err.isEmpty ? (direct ? "仅发送文字    ⇧回车换行    Esc 收起" : on ? "回车发送    ⇧回车换行    Esc 收起" : "本轮未连接，问题将暂存在本机") : err
     }
     @objc func lookNow(){
-        guard !busy else {return}
+        if busy {
+            if autoInFlight && -lastTap.timeIntervalSinceNow<InkReview.doubleTap,
+               let frame=try? readFrame(), frame.png==lastFrame?.png {
+                manualReceipt=true;render()
+            }
+            return
+        }
+        feedback=""
         let pressed=Date()
         captures+=1;lookError="";mergedUntil = .distantPast
         statusLine();render()
@@ -122,11 +148,9 @@ class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessage
             guard let self=self else {return}
             defer {self.captures-=1;self.statusLine();self.render()}
             do {
-                let size=try InkReview.canvasSize()
-                let path=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/InkSuite/scratch.json")
-                guard FileManager.default.fileExists(atPath:path.path) else {throw InkReview.Failure.empty}
-                guard let bytes=try? Data(contentsOf:path) else {throw InkReview.Failure.read}
-                let frame=try InkReview.capture(from:bytes,size:size)
+                let frame=try self.readFrame()
+                self.lastSent=frame.source
+                self.gate.manual(frame.source,now:self.uptime)
                 if frame.matches(self.lastFrame,after:pressed.timeIntervalSince(self.lastTap)) {
                     self.mergedUntil=Date().addingTimeInterval(2)
                     return
@@ -201,6 +225,8 @@ class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessage
         card.addSubview(web)
         let url=Bundle.main.url(forResource:"card",withExtension:"html")!
         web.loadFileURL(url,allowingReadAccessTo:url.deletingLastPathComponent())
+        autoButton=button("自动","开启或停止停笔自动辅导，设置接入方式后可用",#selector(toggleAutomatic))
+        autoButton.font = .systemFont(ofSize:12.5,weight:.semibold)
         ai=button("AI","设置订阅或 API Key",#selector(configure))
         ai.font = .systemFont(ofSize:13,weight:.bold);ai.contentTintColor=green
         ask=button("提问 ＋","展开或收起提问",#selector(toggleAsk))
@@ -229,7 +255,12 @@ class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessage
         panel.setFrameTopLeftPoint(NSPoint(x:v.maxX-403,y:v.maxY-55))
         refresh()
         panel.orderFrontRegardless()
-        Timer.scheduledTimer(withTimeInterval:0.55,repeats:true){[weak self] _ in self?.refresh()}
+        Timer.scheduledTimer(withTimeInterval:0.55,repeats:true){[weak self] _ in
+            self?.pollAutomatic();self?.refresh()
+        }
+        if !UserDefaults.standard.bool(forKey:"hasSeenSetup") {
+            DispatchQueue.main.async { [weak self] in self?.configure() }
+        }
     }
     func refresh() {
         let previous=receipt.stringValue
@@ -239,7 +270,7 @@ class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessage
             data=d;items=f.items;index=items.count-1
             render()
         } else if items.isEmpty {
-            items=[Item(title:"草稿点评",body:"点右上角 AI 选择接入方式。在 InkTeX 草稿本写一段，点「看一眼」检查推导，或展开「提问」发送文字。")]
+            items=[Item(title:"草稿点评",body:"在草稿本写一段，点「看一眼」检查推导。需要停笔提示时点「自动」。可随时点 AI 切换接入方式。")]
             render()
         } else if previous != notice { render() }
     }
@@ -255,8 +286,9 @@ class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessage
         let h:CGFloat=(collapsed ? 45 : size+87+extra)+bar
         let orig=panel.frame,vis=(panel.screen ?? NSScreen.screens[0]).visibleFrame
         panel.setFrame(NSRect(x:min(max(orig.minX,vis.minX),vis.maxX-w),y:max(vis.minY,min(orig.maxY,vis.maxY)-h),width:w,height:h),display:true)
-        title.stringValue=msg.title;title.frame=NSRect(x:16,y:h-34,width:w-(collapsed ? 166 : 126),height:22)
+        title.stringValue=msg.title;title.frame=NSRect(x:16,y:h-34,width:w-(collapsed ? 237 : 199),height:22)
         title.lineBreakMode = .byTruncatingTail
+        autoButton.frame=NSRect(x:collapsed ? w-216 : w-179,y:h-36,width:70,height:28)
         ai.isHidden=collapsed;ai.frame=NSRect(x:w-106,y:h-36,width:35,height:28)
         closeBtn.frame=NSRect(x:w-36,y:h-36,width:28,height:28)
         fold.title=collapsed ? "+" : "−";fold.frame=NSRect(x:w-66,y:h-36,width:28,height:28)

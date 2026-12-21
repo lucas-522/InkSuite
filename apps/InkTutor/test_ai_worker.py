@@ -21,7 +21,7 @@ class Providers(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.base = Path(temp.name)
-        for obj, attr, value in [(ai, "p", self.base), (ai.shutil, "which", lambda *a, **kw: "codex")]:
+        for obj, attr, value in [(ai, "p", self.base), (ai, "bundled_cli", lambda: "codex")]:
             mock = patch.object(obj, attr, value)
             mock.start()
             self.addCleanup(mock.stop)
@@ -88,7 +88,7 @@ class Providers(unittest.TestCase):
 
     def test_api_login_cannot_run_subscription(self):
         self.cli.return_value = subprocess.CompletedProcess([], 0, b"", b"Logged in using an API key")
-        self.assertIn("codex login", ai.handle(CHAT)["error"])
+        self.assertIn("登录 ChatGPT", ai.handle(CHAT)["error"])
         self.assertEqual(self.cli.call_count, 1)
         self.connect.assert_not_called()
 
@@ -126,3 +126,25 @@ class Providers(unittest.TestCase):
         self.assertIn("超时", ai.handle(CHAT)["error"])
         self.assertEqual(self.cli.call_count, 1)
         self.connect.assert_not_called()
+
+    def test_auto_quiet_does_not_publish_but_manual_always_replies(self):
+        with patch.object(ai,"answer",return_value="看过了，继续。"):
+            self.assertEqual(ai.handle(dict(API,png=IMAGE,automatic=True)), {"quiet": True})
+            self.assertFalse((self.base/"notes.json").exists())
+            self.assertEqual(ai.handle(dict(API,png=IMAGE)), {"ok": True})
+            self.assertEqual(ai.handle(dict(API,png=IMAGE)), {"ok": True})
+            self.assertEqual(len(json.loads((self.base/"notes.json").read_text())["items"]), 2)
+
+    def test_auto_distinct_and_repeat(self):
+        with patch.object(ai,"answer",return_value="留意分母。"):
+            self.assertEqual(ai.handle(dict(API,png=IMAGE,automatic=True)), {"ok": True})
+            self.assertEqual(ai.handle(dict(API,png=IMAGE,automatic=True)), {"quiet": True})
+            history = json.loads((self.base/"notes.json").read_text())["items"]
+            self.assertEqual(len(history), 1)
+            self.assertIn("自动点评",history[0]["title"])
+
+    def test_missing_cli_fails_closed(self):
+        with patch.object(ai,"bundled_cli",return_value=None):
+            self.assertIn("缺少", ai.handle(CHAT)["error"])
+            self.connect.assert_not_called()
+            self.cli.assert_not_called()

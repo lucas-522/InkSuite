@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export MACOSX_DEPLOYMENT_TARGET=14.0
 export COPYFILE_DISABLE=1
-if [[ ! -d .build/py/onnxruntime || ! -f node_modules/katex/dist/katex.min.js ]]; then
+if [[ ! -x .build/runtime/python/bin/python3.13 || ! -x .build/runtime/codex || ! -d .build/py/onnxruntime || ! -f node_modules/katex/dist/katex.min.js ]]; then
   echo "Run make setup first." >&2
   exit 1
 fi
@@ -12,7 +12,18 @@ mkdir -p dist .build/icons
 tmp="$(mktemp -d "$PWD/.build/stage.XXXXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 out="$tmp/InkSuite"
-compile() { swiftc -swift-version 5 -O "$@"; }
+compile() { swiftc -swift-version 5 -target arm64-apple-macosx14.0 -O "$@"; }
+runtime() {
+  local py=.build/runtime/python
+  mkdir -p "$1/python/bin" "$1/python/lib/python3.13"
+  cp "$py/bin/python3.13" "$1/python/bin/"
+  cp -R "$py/licenses" "$1/python/"
+  rsync -a --exclude=__pycache__ --exclude='*.pyc' --exclude=test --exclude=tests \
+    --exclude=site-packages --exclude=ensurepip --exclude=idlelib --exclude=tkinter \
+    --exclude='_tkinter*' --exclude=turtledemo --exclude='config-3.*' \
+    "$py/lib/python3.13/" "$1/python/lib/python3.13/"
+  "$1/python/bin/python3.13" -I -B -c 'import sys,ssl; assert sys.version_info[:2]==(3,13); assert ssl.create_default_context().get_ca_certs()'
+}
 katex() {
   mkdir -p "$1"
   cp -R node_modules/katex/dist/{fonts,katex.min.css,katex.min.js} node_modules/katex/LICENSE "$1/"
@@ -32,7 +43,8 @@ for name in InkTeX InkBoard InkTutor; do
   plutil -lint "$app/Contents/Info.plist"
   case "$name" in
     InkTeX)
-      compile "$src/main.swift" -o "$bin"
+      compile "$src/"{main,PrintComposer}.swift -o "$bin"
+      runtime "$res"
       "$tmp/icon" "$icons"
       mkdir -p "$res/ui" "$res/model" "$res/py"
       cp "$src/"*.py "$res/"
@@ -47,7 +59,10 @@ for name in InkTeX InkBoard InkTutor; do
       "$tmp/icon" "$icons" --board
       ;;
     InkTutor)
-      compile "$src/"{AI,InkReview,Tutor}.swift -o "$bin"
+      compile "$src/"{AI,AutoGate,Automatic,InkReview,Tutor}.swift -o "$bin"
+      runtime "$res"
+      cp .build/runtime/codex{,.LICENSE,.NOTICE} "$res/"
+      cp packaging/Ratatui.LICENSE "$res/"
       "$tmp/tutor-icon" "$icons"
       cp "$src/"{ai_worker.py,answer_text.py,bridge.py,history.py,notice_log.py,observe.py,card.html} "$res/"
       katex "$res/katex"

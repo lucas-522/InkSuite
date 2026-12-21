@@ -27,12 +27,12 @@ const scratchPad=window.scratchPad=(()=>{
     strokes=paths;view=v;recognition.restore(data.recognition)
     if(finite(data.size)&&data.size>=.6&&data.size<=8)size=data.size
   }
-  function persist(){
+  function persist(newInk=false){
     clearTimeout(timer)
     if(!loaded)return
     const id=++serial
     $('sStatus').textContent='保存中…'
-    host('scratchSet',{text:JSON.stringify({version:1,view,size,recognition:recognition.state(),strokes:strokes.map(({p,w})=>({p,w}))})})
+    host('scratchSet',{ink:newInk===true,text:JSON.stringify({version:1,view,size,recognition:recognition.state(),strokes:strokes.map(({p,w})=>({p,w}))})})
       .then(()=>{if(id===serial)$('sStatus').textContent='已存到本机'})
       .catch(()=>{if(id===serial)$('sStatus').textContent='保存失败，请重试'})
   }
@@ -185,6 +185,7 @@ const scratchPad=window.scratchPad=(()=>{
   pad.onpointerdown=e=>{
     if(action||e.ctrlKey||![0,1].includes(e.button))return
     e.preventDefault();clearTimeout(timer)
+    host('scratchBusy').catch(failure)
     document.activeElement?.blur();pad.setPointerCapture(e.pointerId)
     action={id:e.pointerId,last:local(e),mode:e.button===1||space?'pan':mode}
     if(action.mode==='select')recognition.drag(action.last)
@@ -209,7 +210,7 @@ const scratchPad=window.scratchPad=(()=>{
     action=null
     if(finished==='select')recognition.finish(e?.type==='pointerup')
     else if(finished!=='pan')recognition.changed()
-    choose(mode);schedule();persist()
+    choose(mode);schedule();persist(finished==='pen' && e?.type==='pointerup')
   }
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=end
   window.addEventListener('blur',()=>{space=false;end();choose(mode)})

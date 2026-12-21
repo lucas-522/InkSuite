@@ -4,7 +4,7 @@ from pathlib import Path
 stage = Path(defines["stage"])
 format = "UDZO"
 filesystem = "HFS+"
-size = "410m"
+size = "870m"
 files = [str(stage / "InkSuite")]
 symlinks = {"Applications": "/Applications"}
 background = str(stage / "Install.png")

@@ -15,3 +15,6 @@ export PYTHONDONTWRITEBYTECODE=1
 (cd apps/InkTutor && python3.13 -m unittest)
 swiftc -swift-version 5 apps/InkTutor/{InkReview,TestInkReview}.swift -o .build/test-ink-review
 .build/test-ink-review
+
+swiftc -swift-version 5 apps/InkTutor/{AutoGate,GateTests}.swift -o .build/test-gate
+.build/test-gate

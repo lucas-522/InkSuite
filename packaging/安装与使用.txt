@@ -1,12 +1,10 @@
-InkSuite  ·  macOS 测试版
+InkSuite  ·  macOS 测试版 1.0.0-beta.2
 
 安装
 
-1. 使用 Apple Silicon Mac 和 macOS 14 或更高版本。先保存手头的作业，退出旧版应用。
-2. 打开磁盘映像，将整个 InkSuite 文件夹拖入「应用程序」。三个应用需要在同一个文件夹中。复制完成后推出磁盘映像。
-3. 用 Homebrew 安装 Python 3.13，终端命令为 brew install python@3.13。手写公式识别、TeX 导出和 AI 接入需要这个版本。请保留 /opt/homebrew/bin/python3.13。
-4. 如需导出 PDF，请安装完整版 MacTeX。应用会查找 /Library/TeX/texbin/xelatex，并使用 ctex、Fandol 字体和 TikZ。
-5. 从「应用程序」中的 InkSuite 文件夹打开 InkTeX。
+1. 使用 Apple Silicon Mac 和 macOS 14 或更高版本。升级前，请按 ⌘S 保存手头作业的 JSON 副本，并退出旧版应用。
+2. 打开磁盘映像，将整个 InkSuite 文件夹拖入「应用程序」。三个应用请放在一起。复制完成后推出磁盘映像。
+3. 从「应用程序 → InkSuite」打开 InkTeX。手写、识别和导出 PDF 均可离线使用，无需账号或另装 Python、MacTeX、Codex CLI。
 
 下载来源与系统提示
 
@@ -15,26 +13,30 @@ https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac
 
 快速上手
 
-InkTeX       手写公式，核对识别结果后按 ⌘↩ 加入作业。⌘S 保存带笔迹的 JSON 副本。
+InkTeX       手写公式，核对识别结果后按 ⌘↩ 加入作业。⌘S 保存带笔迹的 JSON 副本，⌘P 导出 PDF。
 InkBoard     直接进入大黑板。⌘B 切换作业页，⌘D 打开或收起草稿本。
-InkTutor     在编辑器里按 ⌘J 打开辅导窗。右上角 AI 可选择仅本机、ChatGPT 订阅或 OpenAI API Key。
+InkTutor     在编辑器里按 ⌘J 打开辅导窗，首次打开可选择接入方式，之后点右上角 AI 修改。
 
-辅导与个人数据
+PDF 使用内置 KaTeX、WebKit 和 PDFKit 排版，支持中文、公式和矢量插图。若公式过长，请拆分成多行或多个条目。TeX 导出可单独用于 XeLaTeX，字体与分页可能和直接导出的 PDF 不同。
 
-默认只在本机排队，需另行运行本地辅导程序才能获得回复。订阅入口需要先安装 Codex CLI 并运行 codex login，使用 ChatGPT 登录。API 入口由用户提供密钥，保存在 macOS 钥匙串，API 使用费另计。
+可选的 AI 辅导
 
-联网模式下，「提问」只发送输入的文字，「看一眼」只发送草稿本可见范围的笔迹图。每次均由用户主动触发。请勿发送无关的个人信息。模型可能给出错误结果，请自行核对。
+默认在本机排队，适合接入自己的本地辅导程序。订阅模式可直接点「登录 ChatGPT」并在浏览器完成授权，使用 Codex 额度。登录状态与本机默认 Codex 共享。API 模式使用自己的 OpenAI 密钥，密钥保存在 macOS 钥匙串，API 使用费另计。出错时不会自动改用另一种方式。
+
+「提问」发送本次输入的文字。「看一眼」发送当前草稿视口内的笔迹图，不包含桌面或其他窗口。请先将无关笔迹移出画面。模型可能给出错误结果，请自行核对。
+
+自动辅导默认关闭。已选联网方式后，按 ⌘D 打开草稿本，点辅导窗的「自动」，阅读提示并确认。新笔迹停笔约 3.6 秒后才会触发自动查看，自动发送间隔至少 15 秒，一轮最多 12 次，手动请求另计。即使没有提示，也可能消耗额度。关闭草稿本、退出辅导窗、切换接入设置或点「停止」可结束本轮，已发出的请求无法撤回。
 
 自动保存目录为 ~/Library/Application Support/InkSuite/。自动保存仅保留当前作业，请在切换作业前保存副本。旧版作业可通过 JSON 文件导入。
 
-模型许可
+组件与许可
 
-随附的 Screen2TeX Student 104M 由 Wei Zhuo 提供，采用 CC BY-NC-SA 4.0 许可，仅限非商业使用。模型文件未经修改。原始许可见同目录的「模型许可.txt」，模型说明与原始许可也保留在 InkTeX.app/Contents/Resources/model/。KaTeX 和 Python 依赖的许可文件随各自组件保留。
+随附的 Screen2TeX Student 104M 由 Wei Zhuo 提供，采用 CC BY-NC-SA 4.0 许可，仅限非商业使用。模型文件未经修改。原始许可见同目录的「模型许可.txt」，说明与许可也保留在 InkTeX.app/Contents/Resources/model/。
 https://huggingface.co/wei2hu0/screen2tex-student-104m/tree/3319cbf24023f005d076999c6cc39e9e6ab71a3a
 https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans
 
+内置 CPython 的许可位于应用 Contents/Resources/python/licenses/。InkTutor 的 Contents/Resources/ 含 Codex CLI 的 Apache-2.0 许可、NOTICE 和 Ratatui 许可。KaTeX 和 Python 依赖的许可随各自组件保留。
+
 项目主页　https://github.com/lucas-522/InkSuite
-使用手册　https://github.com/lucas-522/InkSuite/blob/main/docs/InkTeX.md
-Python　   https://formulae.brew.sh/formula/python@3.13
-MacTeX　   https://tug.org/mactex/
-Codex　    https://developers.openai.com/codex/cli/
+使用手册　https://github.com/lucas-522/InkSuite/blob/v1.0.0-beta.2/docs/InkTeX.md
+辅导设置　https://github.com/lucas-522/InkSuite/blob/v1.0.0-beta.2/docs/InkTutor.md

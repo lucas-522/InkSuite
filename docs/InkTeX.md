@@ -93,9 +93,9 @@
 
 ## 本机环境和许可
 
-编辑和识别在本机进行，无需账号或 API 密钥。按 ⌘J 打开 InkTutor 后，可以单独选择[联网辅导](../README.md#选择辅导方式)。中文使用 Apple Vision，连笔较多时建议键入。公式预览使用 KaTeX，PDF 由 XeLaTeX 排版，两处的换行可能不同。
+编辑和识别在本机进行，无需账号或 API 密钥。按 ⌘J 打开 InkTutor 后，可以单独选择[联网辅导](../README.md#选择辅导方式)。中文使用 Apple Vision，连笔较多时建议键入。预览和 PDF 的公式都由 KaTeX 排版。PDF 通过系统 WebKit 和 PDFKit 生成，支持中文文本、矢量插图和 A4 分页。
 
-这份应用按当前 Apple Silicon Mac 配置。公式识别和源码导出使用 /opt/homebrew/bin/python3.13，PDF 另需 /Library/TeX/texbin/xelatex、ctex、Fandol 字体和 TikZ。应用包已包含公式模型、ONNX Runtime 和预览资源。
+在 Apple Silicon Mac 上安装 DMG 后，公式识别和 TeX 源码导出使用内置 Python，PDF 导出无需安装 MacTeX。单份 PDF 最多 300 页。超宽公式或过长的单个推导块请拆分后导出。需要宏包扩展时，另行导出 TeX 源码，用外部 XeLaTeX 编译。两种排版方式的字体和分页可能不同。
 
 [Screen2TeX Student 104M](https://huggingface.co/wei2hu0/screen2tex-student-104m) 由 Wei Zhuo 提供，使用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可。请将该模型用于个人非商业学习，勿用于收费家教。模型原始说明和许可随应用保存在 Contents/Resources/model。
 

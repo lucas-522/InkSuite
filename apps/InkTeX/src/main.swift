@@ -1,4 +1,5 @@
 import Cocoa
+import CryptoKit
 import WebKit
 import Carbon.HIToolbox
 import Vision
@@ -12,6 +13,7 @@ struct Issue: LocalizedError {
 let fm=FileManager.default
 let resources=Bundle.main.resourceURL!
 let support=fm.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("InkSuite",isDirectory:true)
+let strokeURL=support.appendingPathComponent("scratch.stroke")
 let visibleURL=support.appendingPathComponent("scratch.pid")
 let scratchURL=support.appendingPathComponent("scratch.json")
 let draft=support.appendingPathComponent("draft.json")
@@ -22,9 +24,10 @@ func runPython(_ file:String, _ input:Data, _ dir:URL, originalSymbols:Bool=fals
     try input.write(to:dataFile)
     let handle=try FileHandle(forReadingFrom:dataFile)
     defer {try? handle.close()}
-    let python = ["/opt/homebrew/bin/python3.13","/usr/local/bin/python3.13"].first { fm.isExecutableFile(atPath:$0) }
-    guard let python else {throw Issue("请先安装 Python 3.13。")}
-    proc.executableURL=URL(fileURLWithPath:python)
+    let python=resources.appendingPathComponent("python/bin/python3.13")
+    guard fm.isExecutableFile(atPath:python.path) else {throw Issue("缺少内置运行环境，请重新安装 InkSuite。")}
+    proc.executableURL=python
+    proc.environment=["HOME":NSHomeDirectory(),"PATH":"/usr/bin:/bin","LANG":"en_US.UTF-8"]
     proc.arguments=["-I","-B",resources.appendingPathComponent(file+".py").path] + (originalSymbols ? ["--original-symbols"] : [])
     proc.currentDirectoryURL=dir
     proc.standardInput=handle
@@ -33,7 +36,7 @@ func runPython(_ file:String, _ input:Data, _ dir:URL, originalSymbols:Bool=fals
     try proc.run()
     let data=pipe.fileHandleForReading.readDataToEndOfFile()
     proc.waitUntilExit()
-    guard proc.terminationStatus==0, let obj=(try? JSONSerialization.jsonObject(with:data)) as? [String:Any] else{throw Issue("本机处理失败，请检查 Python 3.13 及应用资源。原笔迹已保留。")}
+    guard proc.terminationStatus==0, let obj=(try? JSONSerialization.jsonObject(with:data)) as? [String:Any] else{throw Issue("本机处理失败，请检查应用资源。原笔迹已保留。")}
     if let message=obj["error"] as? String{throw Issue(message)}
     return obj
 }
@@ -93,6 +96,7 @@ final class WritingWindow: NSWindow {
     }
 }
 class App:NSObject,NSApplicationDelegate,WKScriptMessageHandlerWithReply,WKNavigationDelegate,NSWindowDelegate {
+    var printJob:PrintComposer?
     var startOnBoard=CommandLine.arguments.contains("--board")
     @objc func showBoard(_ event:Notification) {
         startOnBoard=true
@@ -114,6 +118,7 @@ class App:NSObject,NSApplicationDelegate,WKScriptMessageHandlerWithReply,WKNavig
     var web:WKWebView!
     let queue=DispatchQueue(label:"InkTeX.worker",qos:.userInitiated)
     func applicationDidFinishLaunching(_ notification:Notification){
+        try? fm.removeItem(at:strokeURL)
         try? fm.removeItem(at:visibleURL)
         let menu=NSMenu()
         func submenu(_ title:String,_ entries:[(String,Selector,String)]) {
@@ -168,6 +173,15 @@ class App:NSObject,NSApplicationDelegate,WKScriptMessageHandlerWithReply,WKNavig
     }
     @objc func orderFrontStandardAboutPanel(_ sender:Any){NSApp.orderFrontStandardAboutPanel(sender)}
     @objc func command(_ sender:NSMenuItem){web.evaluateJavaScript("window.command('\(sender.keyEquivalent)')")}
+    // Only the editor can attest that a stroke ended in its active scratch window.
+    // Invalidate eligibility as soon as the user changes focus or hides the view.
+    func windowDidResignKey(_ notification:Notification) {try? fm.removeItem(at:strokeURL)}
+    func windowDidMiniaturize(_ notification:Notification) {try? fm.removeItem(at:strokeURL)}
+    func applicationDidHide(_ notification:Notification) {try? fm.removeItem(at:strokeURL)}
+    func applicationDidResignActive(_ notification:Notification) {try? fm.removeItem(at:strokeURL)}
+    func applicationWillTerminate(_ notification:Notification) {
+        try? fm.removeItem(at:visibleURL); try? fm.removeItem(at:strokeURL)
+    }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{true}
     func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
         decisionHandler(action.request.url?.isFileURL==true && action.request.url?.lastPathComponent=="index.html" ? .allow : .cancel)
@@ -195,7 +209,9 @@ class App:NSObject,NSApplicationDelegate,WKScriptMessageHandlerWithReply,WKNavig
                 UserDefaults.standard.set(size,forKey:"inkWidth");ok();return
             }
             if op=="fullscreen"{window.toggleFullScreen(nil);ok();return}
+            if op=="scratchBusy" {try? fm.removeItem(at:strokeURL);ok();return}
             if op=="scratchVisible", let open=body["open"] as? Bool {
+                try? fm.removeItem(at:strokeURL)
                 if open {
                     try String(ProcessInfo.processInfo.processIdentifier).write(to:visibleURL,atomically:true,encoding:.utf8)
                 } else { try? fm.removeItem(at:visibleURL) }
@@ -206,7 +222,14 @@ class App:NSObject,NSApplicationDelegate,WKScriptMessageHandlerWithReply,WKNavig
                 return
             }
             if op=="scratchSet",let text=body["text"] as? String {
-                try Data(text.utf8).write(to:scratchURL,options:.atomic)
+                try? fm.removeItem(at:strokeURL)
+                let bytes=Data(text.utf8)
+                try bytes.write(to:scratchURL,options:.atomic)
+                if body["ink"] as? Bool == true, NSApp.isActive, window.isKeyWindow, window.isVisible,
+                   !window.isMiniaturized, fm.fileExists(atPath:visibleURL.path) {
+                    let hash=SHA256.hash(data:bytes).map{String(format:"%02x",$0)}.joined()
+                    try hash.write(to:strokeURL,atomically:true,encoding:.utf8)
+                }
                 ok();return
             }
             if op=="restore" {ok(fm.fileExists(atPath:draft.path) ? try String(contentsOf:draft,encoding:.utf8):"");return}
@@ -251,6 +274,19 @@ class App:NSObject,NSApplicationDelegate,WKScriptMessageHandlerWithReply,WKNavig
                 panel.allowedContentTypes=[UTType(filenameExtension:ext) ?? .data]
                 panel.beginSheetModal(for:window){result in
                     guard result == .OK,let url=panel.url else{ok();return}
+                    if ext=="pdf" {
+                        let job=PrintComposer()
+                        self.printJob=job
+                        job.render(payload:Data(payload.utf8),ui:resources.appendingPathComponent("ui")) { output in
+                            self.printJob=nil
+                            do {
+                                try output.get().write(to:url,options:.atomic)
+                                ok(url.lastPathComponent)
+                                NSWorkspace.shared.activateFileViewerSelecting([url])
+                            } catch {fail(error)}
+                        }
+                        return
+                    }
                     self.queue.async{
                         do{
                             let dir=fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -17,15 +17,15 @@
 
 ## 安装测试版
 
-[下载 InkSuite v1.0.0-beta.1 · Apple Silicon DMG](https://github.com/lucas-522/InkSuite/releases/download/v1.0.0-beta.1/InkSuite-1.0.0-beta.1-arm64.dmg)　·　[发布说明与 SHA-256 校验文件](https://github.com/lucas-522/InkSuite/releases/tag/v1.0.0-beta.1)
+[下载 InkSuite v1.0.0-beta.2 · Apple Silicon DMG](https://github.com/lucas-522/InkSuite/releases/download/v1.0.0-beta.2/InkSuite-1.0.0-beta.2-arm64.dmg)　·　[发布说明与 SHA-256 校验文件](https://github.com/lucas-522/InkSuite/releases/tag/v1.0.0-beta.2)
 
 1. 在 Apple Silicon Mac 上使用 macOS 14 或更高版本。打开 DMG，把 **InkSuite 整个文件夹** 拖到右侧「应用程序」，复制完成后推出磁盘映像。
-2. 使用 [Homebrew](https://formulae.brew.sh/formula/python@3.13) 安装 Python 3.13（`brew install python@3.13`）。识别模型和 Python 依赖已经随包提供。若需导出 PDF，另装 [MacTeX](https://tug.org/mactex/)。
+2. 无需另装 Python、MacTeX 或 Codex CLI。打开 InkTeX 就能离线手写、识别和导出 PDF。升级前请退出旧版并保存 JSON 副本。
 3. 在「应用程序 → InkSuite」中打开 InkTeX。测试版使用本地临时签名，未经 Apple 公证。首次打开可能被 macOS 拦截，请核对来源并参阅 [Apple 的安全提示](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。
 
-## 从源码安装
+## 从源码构建（仅开发者需要）
 
-在 Apple Silicon Mac 上构建，需要 macOS 14 或更高版本、Xcode Command Line Tools、Homebrew Python 3.13、Node.js 22.12 或更新版。导出 PDF 还需安装 [MacTeX](https://tug.org/mactex/)，包含 XeLaTeX、ctex、Fandol 和 TikZ。
+在 Apple Silicon Mac 上构建，需要 macOS 14 或更高版本、Xcode Command Line Tools、Homebrew Python 3.13、Node.js 22.12 或更新版。
 
 ```sh
 git clone https://github.com/lucas-522/InkSuite.git
@@ -36,9 +36,9 @@ make build
 open dist/InkSuite/InkTeX.app
 ```
 
-首次运行 `make setup` 会从 npm、PyPI 和 Hugging Face 下载依赖。公式识别模型约 162 MB，按固定版本下载并逐文件校验 SHA-256。后续可以离线运行 `make build`。
+首次运行 `make setup` 会从 npm、PyPI、GitHub 和 Hugging Face 下载依赖。公式识别模型、独立 Python 和 Codex CLI 按固定版本下载并校验 SHA-256。后续可以离线运行 `make build`。
 
-构建产物在 `dist/InkSuite/`。三个应用要保持在同一文件夹，建议整目录移动。应用使用本地临时签名，没有 Apple 公证。运行时请保留 Homebrew 的 Python 3.13。
+构建产物在 `dist/InkSuite/`。三个应用要保持在同一文件夹，建议整目录移动。应用使用本地临时签名，没有 Apple 公证。
 
 ## 试写一道题
 
@@ -52,18 +52,25 @@ open dist/InkSuite/InkTeX.app
 
 ## 选择辅导方式
 
-点 InkTutor 右上角 **AI**。三种模式互斥，失败后不会切换服务、重试计费或补发之前的队列。
+首次启动 InkTutor 会弹出配置窗口，也可以点右上角 **AI** 修改。三种模式互斥，失败后不会自动切换服务或补发本机队列。
 
 | 方式 | 如何启用 | 数据去向 |
 | --- | --- | --- |
 | 仅本机（默认） | 无需账号。需要另行运行[本地辅导程序](docs/InkTutor.md)才能得到回复 | 问题和手动查看请求进入本机队列 |
-| ChatGPT 订阅 | 安装 [Codex CLI](https://developers.openai.com/codex/cli/)，在终端运行 `codex login`，选择 [ChatGPT 登录](https://developers.openai.com/codex/auth/)，再在小窗选择订阅 | 每次独立调用 `codex exec`，受账号权限和 Codex 额度限制 |
+| ChatGPT 订阅 | 选择订阅，点击「登录 ChatGPT」，按[登录说明](https://developers.openai.com/codex/auth/)在浏览器完成授权。已有默认 Codex 登录可复用 | 每次独立调用 `codex exec`，受账号权限和 Codex 额度限制 |
 | OpenAI API Key | 输入自己的密钥和支持图像的模型，默认 [gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) | 通过 [Responses API](https://developers.openai.com/api/docs/guides/images-vision) 发送，使用 API 账户单独计费 |
 
-- 两个联网入口只在你操作后发送。「提问」发送本次文字，「看一眼」发送草稿本可见范围的笔迹图。关掉草稿本会阻止查看。每次提问相互独立。
+- 自动辅导默认关闭。「提问」发送本次文字，「看一眼」发送草稿本可见范围的笔迹图。关掉草稿本会阻止查看。每次提问相互独立。
 - InkTutor 从保存的笔画重绘图片，无需录屏。它不会抓取其他窗口。联网前请移开无关的笔迹。
 - API 密钥保存在 macOS 钥匙串中，可在同一设置页删除。订阅入口由 Codex CLI 管理登录，InkTutor 不读取账号令牌。
 - 模型回复可能包含识别或推理错误。请对照原稿检查上下标、分式、符号以及推导的前提。
+
+### 停笔时自动点评
+
+1. 选好订阅或 API Key。按 **⌘D** 打开草稿本，再点悬浮窗的「自动」并确认。
+2. 在活动的草稿窗口写一段。停笔约 3.6 秒后，InkTutor 发送当前视口中的笔迹图。平移、缩放和切换窗口会取消等待中的查看。自动请求至少间隔 15 秒，每次开启最多 12 次，手动请求另计。
+3. 没有值得提醒的地方时自动点评会保持安静，手动「看一眼」会给出反馈。半秒内的重复查看可合并。**自动请求即使没有显示新提示，也可能产生费用或消耗订阅额度。**
+4. 点「停止」或关闭草稿本可结束本轮。切换设置、请求失败或用完次数也会停止。已发出的请求无法撤回。更多说明见 [InkTutor 指南](docs/InkTutor.md)。
 
 ## 本机文件
 
@@ -73,7 +80,7 @@ open dist/InkSuite/InkTeX.app
 
 ```sh
 make test     # 源码测试、合成笔迹识别、离线服务模拟和 Swift 画布测试
-make smoke    # 构建后验证签名、应用内模型和 Python 入口，有 XeLaTeX 时编译示例
+make smoke    # 检查签名和原生依赖，用内置运行环境验证识别、TeX 和多页 PDF
 make package  # 构建、验收并生成 dist/InkSuite-macOS.zip
 make dmg      # 创建 Apple Silicon DMG，挂载检查并生成 dist/SHA256SUMS
 ```
@@ -82,8 +89,14 @@ make dmg      # 创建 Apple Silicon DMG，挂载检查并生成 dist/SHA256SUMS
 - [InkBoard](apps/InkBoard) 启动同目录的编辑器并请求黑板视图，避免两个进程同时写作业。
 - [InkTutor](apps/InkTutor) 负责悬浮窗、笔迹裁切、AI 接入和本机队列。测试不要求登录，也不消耗模型额度。
 
+### PDF 和 TeX
+
+内置 PDF 排版使用 [KaTeX 支持的数学命令](https://katex.org/docs/supported)、macOS WebKit 和 PDFKit，支持中文、公式、矢量插图和 A4 分页。公式超宽或单块内容超高时会提示拆分。另行导出的 TeX 源文件可交给 XeLaTeX 编译，字体、间距和分页可能有所不同。
+
 ## 许可与致谢
 
 [Screen2TeX Student 104M](https://huggingface.co/wei2hu0/screen2tex-student-104m) 由 Wei Zhuo 提供，按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可使用。模型有非商业限制，构建脚本会保留原始说明和许可。仓库不包含模型权重。
+
+发布包内置 [CPython 3.13.18](https://github.com/astral-sh/python-build-standalone/releases/tag/20261215) 和 [Codex CLI 0.179.0](https://github.com/openai/codex/releases/tag/rust-v0.179.0)。Python 依赖许可在应用内 `Contents/Resources/python/licenses`，Codex 的 Apache-2.0 许可和声明位于 InkTutor 的 `Contents/Resources/codex.LICENSE` 和 `codex.NOTICE`。
 
 [KaTeX](https://github.com/KaTeX/KaTeX)、[ONNX Runtime](https://github.com/microsoft/onnxruntime) 与其他依赖保留各自的许可。项目自有源码暂未指定开源许可证。

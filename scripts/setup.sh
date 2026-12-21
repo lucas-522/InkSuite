@@ -7,3 +7,4 @@ mkdir -p .build
 npm ci --ignore-scripts --no-fund --no-audit
 python3.13 -m pip install --only-binary=:all: --no-compile --upgrade --target .build/py -r requirements.txt
 bash scripts/model.sh
+bash scripts/runtime.sh
