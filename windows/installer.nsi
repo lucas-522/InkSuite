@@ -20,7 +20,7 @@ SetDatablockOptimize on
 !endif
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
-VIProductVersion "1.0.0.2"
+VIProductVersion "1.0.0.8"
 VIAddVersionKey "ProductName" "InkSuite"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "FileVersion" "${VERSION}"

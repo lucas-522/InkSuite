@@ -12,7 +12,7 @@ namespace InkSuite {
     using Map = System.Collections.Generic.Dictionary<string, object>;
 
     // Compiled only in a throw-away test directory. No command-line scripting in the app.
-    internal sealed class Smoke : Form {
+    internal sealed partial class Smoke : Form {
         static string root, output;
         Editor editor;
         Tutor tutor;
@@ -86,16 +86,46 @@ return JSON.stringify({w:innerWidth,h:innerHeight,paper,board,scratch})");
             editor.ClientSize = new Size(1360, 850);
         }
         void GateTests() {
-            var g = new ReviewGate();
-            g.Ink(true,0);
-            Check(!g.Ready(10), "automatic help off by default");
-            g.Begin(); g.Ink(true,0);
-            Check(!g.Ready(3.599) && g.Ready(3.6), "stroke delay");
+            var a = new Activity(PathIn("计数"));
+            var g = new ReviewGate(a);
+            g.Ink(true,1);
+            Check(!g.Ready(99), "automatic help off by default");
+            g.Begin(1); g.Ink(true,1);
+            Check(!g.Ready(8.999) && g.Ready(9), "8s balanced delay");
+            g.Ink(true,2,"small");
+            Check(!g.Ready(13.99) && g.Ready(14), "short strokes wait another 4s");
             g.Cancel(); Check(!g.Ready(80), "blur/scroll invalidates previous stroke");
-            g.Ink(true,1); g.Sent(5,true); g.Ink(true,6);
-            Check(!g.Ready(19.99) && g.Ready(20), "15 second cooldown");
-            for (int i=1; i<12; i++) { g.Ink(true,20*i); g.Sent(20*i+5, true); }
-            Check(!g.Enabled && !g.Ready(9999), "12 review cap");
+            Check(a.Reserve(true,20) && !a.Reserve(true,199.9), "180s balanced cooldown");
+            a.Finish(true,1,"posted",true);
+            Check(a.Wait(64)==1 && a.Wait(65)==0, "correction reduces cooldown to 45s");
+            for (int i=0;i<3;i++) a.Finish(true,1,"quiet",false);
+            Check(a.Interval==600 && new Activity(PathIn("计数")).Wait(619)==1, "persistent quiet backoff");
+            a.Select("economy",false);
+            Check(a.Limit==8 && a.Delay("small")==10 && a.Wait(21)==479,"economy mode");
+            a.Select("practice",false);
+            Check(a.Limit==30 && a.Delay("small")==5 && a.Wait(21)==59,"practice mode");
+            bool reserved=true;
+            for (int i=1;i<30;i++) reserved &= a.Reserve(true,20+i*60);
+            Check(reserved && !a.Reserve(true,1820) && a.Remaining(3619.99)==0 && a.Remaining(3620)==1,"rolling hour boundary");
+            a.Select("balanced",false); g.End();
+            a = new Activity(PathIn("计数"));
+            Check(a.Remaining(1820)==0 && a.Limit==15 && a.Wait(1820)==2700,"restart and policy change keep usage");
+            a.Reserve(false,8000);
+            Check(a.Wait(8059)==1 && a.Wait(8060)==0,"manual request pauses automatic feedback");
+            a.Finish(false,.75,"posted",true,"receipt-1");
+            a.Finish(false,.75,"posted",true,"receipt-1");
+            Check(new Activity(PathIn("计数")).Processed("receipt-1"),"receipts persist across restart");
+            Store.Write(PathIn(@"故障\activity.json"),"{truncated");
+            a = new Activity(PathIn("故障"));
+            Check(a.Blocked && !a.Reserve(true,10) && a.Reserve(false,10),"corrupt usage blocks only automatic feedback");
+            string file = PathIn("快照.json");
+            for(int i=0;i<=14;i++) Store.SaveDraft(file,Json.Encode(new { number=i }),true);
+            var history=Directory.GetFiles(Store.ArchiveDir(file),"Ink-*.json");
+            Check(history.Length==12 && Store.Read(file+".bak")==Json.Encode(new {number=13}), "snapshot retention and immediate backup");
+            string saved=Store.Read(file);
+            bool bad=false;
+            try {Store.SaveDraft(file,"",true);} catch(UserError){bad=true;}
+            Check(bad && Store.Read(file)==saved,"invalid checkpoint never replaces original");
             Check(Store.SafeName("CON.txt") == "_CON.txt" && Store.SafeName(@"极限? <x>  ").EndsWith("-x-"),
                 "reserved filenames");
         }
@@ -194,13 +224,17 @@ try{
             await JS("load(fresh());boardMode(true)");
             var source = Path.Combine(root,"apps/InkTeX/test");
             Check(await JS(File.ReadAllText(Path.Combine(source,"interactions.js")))=="OK","upstream editor interactions");
-            await JS("await scratchPad.toggle();$('sClear').click();await scratchPad.toggle();window.testHost=inkHost;window.inkHost=(op,d)=>op==='recognize'?new Promise(done=>setTimeout(()=>done(d.mode==='text'?'极小值':'x-1'),55)):testHost(op,d)");
+            await JS("await scratchPad.toggle();await $('sClear').onclick();await scratchPad.toggle();window.testHost=inkHost;window.inkHost=(op,d)=>op==='recognize'?new Promise(done=>setTimeout(()=>done(d.mode==='text'?'极小值':'x-1'),55)):testHost(op,d)");
             Check(await JS(File.ReadAllText(Path.Combine(source,"scratch-flow.js")))=="OK","upstream scratch lasso (mock OCR)");
             await JS("window.inkHost=testHost;load(fresh())");
             await TestLayout();
             await CheckExports();
+            await SnapshotTests();
             await CheckTutor();
+            await TutorTests();
+            await PackagedMcp();
             await CheckRecovery();
+            await RouteTests();
             Console.WriteLine("PASSED " + count + " tests");
         }
 
@@ -214,8 +248,8 @@ try{
                 core.NavigationCompleted+=(s,e)=>loaded.TrySetResult(e.IsSuccess);
                 core.Navigate(url);
                 Check(await Task.WhenAny(loaded.Task,Task.Delay(10000))==loaded.Task && await loaded.Task,"offline guide loaded");
-                Check(await core.ExecuteScriptAsync(@"document.images.length===4&&[...document.images].every(i=>i.naturalWidth&&i.src.startsWith('data:image/png;'))&&
-                      !document.scripts.length&&document.querySelectorAll('h2').length===7&&
+                Check(await core.ExecuteScriptAsync(@"document.images.length===7&&[...document.images].every(i=>i.naturalWidth&&i.src.startsWith('data:image/png;'))&&
+                      !document.scripts.length&&document.querySelectorAll('h2').length===8&&
                       [...document.links].every(a=>a.protocol==='https:'&&(a.host!=='inksuite.invalid'||document.getElementById(decodeURIComponent(a.hash.slice(1)))))")=="true","guide embedded images and table of contents");
                 double dpi=double.Parse(await core.ExecuteScriptAsync("devicePixelRatio"),System.Globalization.CultureInfo.InvariantCulture);
                 foreach (var width in new[]{1160,375}) {
@@ -252,7 +286,10 @@ try{
                 return await readInk({type:'math',paths},true,true)");
             Console.WriteLine("Mixed output " + mixed);
             Check(mixed.Contains(@"\text{"),"mixed handwriting span mapping");
+            double scale=Convert.ToDouble(await Eval(editor,"return devicePixelRatio"));
+            editor.ClientSize=new Size((int)(1210*scale),(int)(805*scale));
             await JS("boardMode(false);load(sample())");
+            await Task.Delay(200);
             await Screenshot(editor,"sample-ui");
             string doc = await JS("return JSON.stringify(doc)");
             await editor.ExportTo("json",doc,PathIn("有空格 作业.json"));
@@ -303,6 +340,7 @@ try{
             await Screenshot(editor,"scratch");
             await tutor.Ask("",true);
             Check(Directory.GetFiles(Path.Combine(Store.Tutor,"reviews"),"*.png").Length==1,"only scratch PNG queued");
+            Check(Directory.GetFiles(Path.Combine(Store.Tutor,"reviews"),"*.stamp").Length==1, "manual frame carries saved ink revision");
             await tutor.Ask("",true);
             Check(Directory.GetFiles(Path.Combine(Store.Tutor,"reviews"),"*.png").Length==1,"merge duplicate within half-second");
             Store.Write(Path.Combine(Store.Tutor,"notes.json"),Json.Encode(new { items = new [] {

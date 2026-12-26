@@ -68,7 +68,10 @@ def run():
             break
         if q:
             print(json.dumps(q,ensure_ascii=False))
-        if manual and not q and not force:
+        # A text question in manual mode must never sample the sketch.
+        if manual and not force:
+            if q:
+                break
             if time.monotonic()>=end:
                 break
             time.sleep(.25)

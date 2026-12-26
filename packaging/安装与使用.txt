@@ -1,4 +1,4 @@
-InkSuite  ·  macOS 测试版 1.0.0-beta.2
+InkSuite  ·  macOS 测试版 1.0.0-beta.8
 
 安装
 
@@ -8,7 +8,7 @@ InkSuite  ·  macOS 测试版 1.0.0-beta.2
 
 下载来源与系统提示
 
-本测试版使用本地临时签名，没有 Developer ID 签名，也未经过 Apple 公证。macOS 可能拦截首次打开。请先核对下载来源和 Release 附带的 SHA256SUMS。若不确定，请停止安装。有关系统提示可参阅 Apple 官方说明。
+本测试版使用本地临时签名，没有 Developer ID 签名，也未经过 Apple 公证。macOS 可能拦截首次打开。请先核对来源和配套的 SHA256SUMS。若不确定，请停止安装。有关系统提示可参阅 Apple 官方说明。
 https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac
 
 快速上手
@@ -21,15 +21,30 @@ PDF 使用内置 KaTeX、WebKit 和 PDFKit 排版，支持中文、公式和矢�
 
 可选的 AI 辅导
 
-默认在本机排队，适合接入自己的本地辅导程序。订阅模式可直接点「登录 ChatGPT」并在浏览器完成授权，使用 Codex 额度。登录状态与本机默认 Codex 共享。API 模式使用自己的 OpenAI 密钥，密钥保存在 macOS 钥匙串，API 使用费另计。出错时不会自动改用另一种方式。
+默认在本机排队，适合接入自己的本地辅导程序。订阅模式可直接点「登录 ChatGPT」并在浏览器完成授权，使用 Codex 额度。登录状态与本机默认 Codex 共享。API 可选 OpenAI、DeepSeek 或 Gemini，请使用对应服务的密钥和支持图片的模型。密钥按服务分别保存在 macOS 钥匙串，费用及数据政策依服务而定。出错时不会自动改用另一种方式。
+
+Gemini Desktop 直接把当前笔迹图或问题文本作为临时文件交给 Google Gemini Mac。请在 Gemini 确认附件、发送并查看回复。附件支持取决于桌面版本，此入口不附题、不自动查看、不读回回复。
+
+Google Antigravity 直连可在 ChatGPT 额度不足时使用。需安装 Google 官方 Antigravity CLI 并登录，程序位置为 ~/.gemini/bin/agy。在「AI」中选择「Google Antigravity · 直连（CLI）」并保存，随后点「看一眼」或提问。无需 API Key、截图或配对。单次请求使用 Google CLI 账号额度，关闭额外 AI 积分，CLI 可能保留记录。切换后请重新开启附题或自动点评。在专用对话接管期间，先在原对话结束，再进入通用辅导。
+ChatGPT 订阅或 OpenAI API 失败后，「换用 Google 直连…」会打开备用设置。保存不会转发上一次的内容，需要时请重新发起请求。
+
+另有「本机 MCP」入口。Antigravity 或 Qoder 可在 AI 设置中复制各自的本机 MCP 配置。将 inksuite 条目加入助手的 mcpServers，调用 ink_pair，填入 10 位连接码并保存。助手用 ink_next 接收，用 ink_reply 回写。需要持续调用取件工具，闲置对话不会自动唤醒。重启后重新配对，ink_stop 可断开。内容可能发送到该助手的云端。
 
 「提问」发送本次输入的文字。「看一眼」发送当前草稿视口内的笔迹图，不包含桌面或其他窗口。请先将无关笔迹移出画面。模型可能给出错误结果，请自行核对。
 
-自动辅导默认关闭。已选联网方式后，按 ⌘D 打开草稿本，点辅导窗的「自动」，阅读提示并确认。新笔迹停笔约 3.6 秒后才会触发自动查看，自动发送间隔至少 15 秒，一轮最多 12 次，手动请求另计。即使没有提示，也可能消耗额度。关闭草稿本、退出辅导窗、切换接入设置或点「停止」可结束本轮，已发出的请求无法撤回。
+本机多对话接入为选配功能。已登记的电脑上，点「选对话」可先暂存问题，明确接入后只向该对话提交。切换前须在原对话结束。通用辅导需单独选择，私人适配器及数据不随安装包提供。
 
-自动保存目录为 ~/Library/Application Support/InkSuite/。自动保存仅保留当前作业，请在切换作业前保存副本。旧版作业可通过 JSON 文件导入。
+按题辅导可在「辅导设置 · 题目与用量」中填写题目、目标、方法限制和教学偏好。勾选附带本题后，联网文字提问、手动查看与自动点评会附上本题资料和最近 5 条推导摘要。切换题目后需再次勾选，重启后也需重新选择。可随时清空进展。每题单独记忆，草稿画布仍共用。
+
+自动点评默认关闭。联网后按 ⌘D 打开草稿本，点悬浮窗的「自动」并确认。节省、均衡、陪练分别等待约 10、8、5 秒，每滚动一小时最多自动尝试 8、15、30 次。均衡模式会根据纠错和连续静默调整间隔。重启和切换模式不会清空用量。手动请求优先，单独计数。
+
+静默和失败也可能消耗额度。打开设置可查看当日统计。点「停止」、关闭草稿本、更改设置或退出悬浮窗可结束本轮，已发出的请求无法撤回。
+
+作业与草稿本默认保存在 ~/Library/Application Support/InkSuite/。已登记的本机适配器可继续使用原作业目录。自动保存期间约每 5 分钟生成一次历史快照。清空草稿本或替换作业前也会保留原文件。可用「文件」菜单中的两个恢复选项找回旧版，各保留最近 12 份。JSON 上限为 128 MiB。重要作业请另外保存副本。旧版套件与此版共用本机数据，请勿同时打开。
 
 组件与许可
+
+原创部分的使用条件见同目录 LICENSE 文件。
 
 随附的 Screen2TeX Student 104M 由 Wei Zhuo 提供，采用 CC BY-NC-SA 4.0 许可，仅限非商业使用。模型文件未经修改。原始许可见同目录的「模型许可.txt」，说明与许可也保留在 InkTeX.app/Contents/Resources/model/。
 https://huggingface.co/wei2hu0/screen2tex-student-104m/tree/3319cbf24023f005d076999c6cc39e9e6ab71a3a
@@ -38,5 +53,4 @@ https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans
 内置 CPython 的许可位于应用 Contents/Resources/python/licenses/。InkTutor 的 Contents/Resources/ 含 Codex CLI 的 Apache-2.0 许可、NOTICE 和 Ratatui 许可。KaTeX 和 Python 依赖的许可随各自组件保留。
 
 项目主页　https://github.com/lucas-522/InkSuite
-使用手册　https://github.com/lucas-522/InkSuite/blob/v1.0.0-beta.2/docs/InkTeX.md
-辅导设置　https://github.com/lucas-522/InkSuite/blob/v1.0.0-beta.2/docs/InkTutor.md
+完整说明见对应版本源码中的 docs/InkTeX.md 和 docs/InkTutor.md。

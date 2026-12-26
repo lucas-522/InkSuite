@@ -40,3 +40,50 @@ input:not([type=checkbox]),select{width:100%;background:var(--bg);margin-top:4px
 .right{justify-content:flex-end}
 [hidden]{display:none!important}
 @media(max-height:385px){body{gap:7px;padding:8px}main{padding:8px}footer{gap:5px}#card .row{padding:3px 6px}}
+
+body{gap:10px}
+header{gap:6px}
+header strong{flex:1}
+header button{padding:6px 8px}
+#card{min-height:108px}
+#card main{flex:1;min-height:0}
+#card #rating{border:none;padding:5px 12px 10px}
+#card #rating button,#route,#guide,#backup{color:var(--mint);border:1px solid var(--edge);font-size:12px;padding:4px 9px;border-radius:7px}
+#mode,#attached,#route,#studyWhere{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#route,#attached,#studyWhere{max-width:45%}
+#attached{margin-left:auto;color:var(--mint)}
+#backup{text-align:left;border-color:#a3efce55;background:#20403a}
+#feedback:empty,.notice:empty{display:none}
+#feedback,.notice{overflow-wrap:anywhere}
+dialog{overscroll-behavior:contain}
+dialog[open]#lessonDialog{display:flex;flex-direction:column;min-height:min(550px,calc(100vh - 20px))}
+.dialogHead{justify-content:space-between;margin-bottom:10px}
+h3{color:var(--mint);font-size:14px;margin:0 0 4px}
+fieldset{padding:0;border:none;margin:0;min-width:0}
+.studyBody{overflow-y:auto;padding:0 7px 5px 0;scrollbar-color:#629489 transparent}
+#usage{font-size:12px;line-height:1.7;background:#102725;border:1px solid var(--edge);padding:9px 11px;border-radius:9px;white-space:pre-line;margin:8px 0 16px;color:#c9e2da}
+#policyHint{font-size:12px;margin:6px 0}
+#lessons{margin:0}
+#problem{display:block;width:100%;resize:vertical;background:var(--bg);margin-top:4px}
+#steps{padding-left:18px;margin-top:6px;font-size:13px;overflow-wrap:anywhere;white-space:pre-line}
+#steps li+li{margin-top:7px}
+#clearSteps,#removeLesson{font-size:12px;padding:5px 9px}
+.check{display:flex;gap:6px;align-items:flex-start;cursor:pointer}
+input[type=checkbox]{accent-color:var(--mint);width:15px;height:15px;margin:2px 0 0;flex:none}
+.notice{color:#ffdbab;font-size:12px}
+.actions{border-top:1px solid var(--edge);margin-top:5px}
+input:disabled,select:disabled,fieldset:disabled{opacity:.63}
+@media(max-width:370px){body{padding:10px}header button{padding:5px 6px}header strong{font-size:19px}dialog{padding:14px}}
+@media(max-height:430px){body{gap:5px;padding:7px 9px}header button{padding:3px 6px}#card{min-height:85px}footer{gap:5px}footer button{padding:4px 8px}#question{height:40px}#card .row{padding:3px 7px}}
+
+.sections{background:#102725;border-radius:10px;padding:3px;margin:2px 0 13px}
+.sections button{flex:1;padding:6px 0;background:none;border:1px solid transparent;color:var(--sub)}
+.sections button[aria-pressed=true]{background:#28544c;border-color:#81cbac36;color:#cdf5e3;font-weight:600}
+.studyBody{padding:3px 5px;margin:0 -5px;scrollbar-width:thin}
+.studyBody:focus-visible{outline:1px solid var(--mint);border-radius:6px}
+#book label{margin:7px 0}
+.settingActions{margin-top:12px}
+#book input,#book textarea,#book select{margin-top:2px;padding:6px 9px}
+#steps:empty{margin:0}
+#usagePanel{padding:0 2px}
+#lessonDialog .actions{margin-top:auto}

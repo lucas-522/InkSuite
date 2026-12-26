@@ -115,3 +115,8 @@ body:not(.onBoard) #toast{z-index:10;bottom:73px}
  #dialog.keys{padding:14px 20px}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+#historyButton{margin-top:7px;flex:none;color:var(--accent)}
+#historyButton+#sample{margin-top:6px}
+#winHistory{max-width:min(430px,95vw)}
+#winHistory p{font-size:14px;line-height:1.7;color:#42615b;margin:12px 0 20px}

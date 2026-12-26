@@ -10,34 +10,93 @@
 </head>
 <body>
 <header>
-  <div><strong>InkTutor</strong><small id="mode"></small></div>
-  <button id="pin" title="窗口置顶" aria-pressed="true">置顶</button><button id="setup">AI 设置</button>
+  <strong>InkTutor</strong>
+  <button id="pin" title="窗口置顶" aria-pressed="true">置顶</button>
+  <button id="study">辅导设置</button><button id="setup">AI 设置</button>
 </header>
+<div class="row sub"><button id="route" hidden></button><small id="mode"></small><small id="attached" hidden></small></div>
 <section id="card">
   <div class="row"><button id="prev" title="上一条" aria-label="上一条">‹</button><b id="title">数学助教</b><small id="count"></small><button id="next" title="下一条" aria-label="下一条">›</button></div>
-  <main aria-live="polite"></main>
+  <main aria-live="polite" tabindex="0"></main>
+  <div class="row right" id="rating" hidden><small>这条回复有帮助吗？</small><button id="accept">采纳</button><button id="dismiss">忽略</button></div>
 </section>
 <footer>
   <div id="feedback" role="status"></div>
+  <button id="backup" hidden>换用 Google 直连…</button>
   <div class="row"><button id="scratch">草稿本</button><button id="look">看一眼</button><button id="auto">自动点评</button></div>
   <div class="row"><textarea id="question" rows="2" maxlength="3500" aria-label="输入问题" placeholder="输入问题，Shift+Enter 换行"></textarea><button class="primary" id="ask">提问</button></div>
 </footer>
 <dialog id="settings" aria-labelledby="settingsTitle">
-  <div class="row guideRow"><h2 id="settingsTitle">选择辅导方式</h2><button id="guide" title="打开离线图文指南">指南 F1</button></div>
-  <select id="choice" aria-label="接入方式"><option value="local">仅本机</option><option value="subscription">ChatGPT 订阅</option><option value="api">OpenAI API Key</option></select>
+  <div class="row dialogHead"><h2 id="settingsTitle">选择辅导方式</h2><button id="guide" title="打开离线图文指南">指南 F1</button></div>
+  <select id="choice" aria-label="接入方式">
+    <option value="local">仅本机</option>
+    <option value="subscription">ChatGPT 订阅</option>
+    <option value="agy">Google Antigravity · 直连（CLI）</option>
+    <option value="api">OpenAI API Key</option>
+    <option value="deepseek">DeepSeek API</option>
+    <option value="gemini">Gemini API</option>
+    <option value="desktop">Gemini Desktop · 手动交接</option>
+    <option value="antigravity">Google Antigravity · 本机 MCP</option>
+    <option value="mcp">Qoder 等助手 · 本机 MCP</option>
+  </select>
   <p id="explain"></p>
   <div id="subscription" hidden><div class="row"><button id="check">检查状态</button><button id="login">登录 ChatGPT</button></div></div>
-  <div id="api" hidden>
-    <label>模型<input id="model" maxlength="120" spellcheck="false"></label>
-    <label>API Key<input id="key" type="password" maxlength="512" autocomplete="off"></label>
+  <div id="agy" hidden><button id="checkAgy">检查 CLI 签名</button></div>
+  <div id="mcp" hidden>
+    <button id="copyMcp">复制 MCP 配置</button>
+    <label>连接码<input id="pairing" maxlength="10" autocomplete="off" spellcheck="false" placeholder="10 位连接码，重启后需重新配对"></label>
   </div>
-  <label id="removeLabel" hidden><input type="checkbox" id="remove">删除已保存的 API Key</label>
-  <p id="configStatus" role="status"></p>
-  <div class="row right"><button id="later">取消</button><button class="primary" id="apply">保存</button></div>
+  <div id="api" hidden>
+    <label>模型 ID<input id="model" maxlength="120" spellcheck="false" autocomplete="off"></label>
+    <label><span id="keyLabel">API Key</span><input id="key" type="password" maxlength="512" autocomplete="off"></label>
+    <label id="removeLabel" class="check" hidden><input type="checkbox" id="remove">删除此服务的密钥并切回仅本机</label>
+  </div>
+  <p class="notice" id="configStatus" role="status"></p>
+  <div class="row right settingActions"><button id="later">取消</button><button class="primary" id="apply">保存</button></div>
+</dialog>
+<dialog id="lessonDialog" aria-labelledby="studyTitle">
+  <div class="row dialogHead"><h2 id="studyTitle">辅导设置</h2><small id="studyWhere"></small></div>
+  <div class="row sections" aria-label="辅导设置分类">
+    <button id="lessonTab" aria-pressed="true" aria-controls="book">本机题库</button>
+    <button id="usageTab" aria-pressed="false" aria-controls="usagePanel">自动点评与用量</button>
+  </div>
+  <div class="studyBody">
+    <section id="usagePanel" hidden>
+    <select id="policy" aria-label="自动点评模式">
+      <option value="economy">节省 · 停笔 10 秒 · 每小时 8 次</option>
+      <option value="balanced">均衡 · 停笔 8 秒 · 每小时 15 次</option>
+      <option value="practice">陪练 · 停笔 5 秒 · 每小时 30 次</option>
+    </select>
+    <p id="policyHint"></p>
+    <div id="usage"></div>
+    <p>重新开启、换模式和重启都沿用最近一小时的次数。手动请求另计。自动点评须在草稿本打开时另外确认开启。</p>
+    </section>
+    <fieldset id="book">
+      <div class="row"><select id="lessons" aria-label="题目"></select><button id="removeLesson">删除本题</button></div>
+      <label>简称<input id="lessonTitle" maxlength="60" placeholder="如 极限 · 第 3 题"></label>
+      <label>题干<textarea id="problem" rows="3" maxlength="3000" placeholder="输入题目，或仅填写简称"></textarea></label>
+      <label>目标<input id="goal" maxlength="300" placeholder="这一步想证明什么"></label>
+      <label>方法限制<input id="constraints" maxlength="300" placeholder="如 不用洛必达法则"></label>
+      <label>教学偏好<select id="style"></select></label>
+      <div class="row"><b>近期进展</b><button id="clearSteps">清空进展</button></div>
+      <ol id="steps"></ol>
+    </fieldset>
+  </div>
+  <div class="actions">
+    <label class="check"><input type="checkbox" id="attach"><span id="attachLabel">附上所选题目、偏好与最近 5 条进展</span></label>
+    <p id="studyError" class="notice" role="status"></p>
+    <div class="row right"><button id="cancelStudy">取消</button><button id="saveStudy" class="primary">保存</button></div>
+  </div>
+</dialog>
+<dialog id="routes" aria-labelledby="routeTitle">
+  <h2 id="routeTitle">选择对话</h2><p>选中后可以暂存手动请求。专用对话须在对应的外部助手中接入。切换后草稿本仍然共用。</p>
+  <select id="routeList" aria-label="接收请求的对话"></select>
+  <p class="notice" id="routeNote"></p>
+  <div class="row right"><button id="routeCancel">取消</button><button class="primary" id="routeOK">选择</button></div>
 </dialog>
 <dialog id="consent" aria-labelledby="autoTitle">
   <h2 id="autoTitle">开启本轮自动点评？</h2>
-  <p id="cost"></p><p>仅在前台草稿本停笔约 3.6 秒后，发送当前可见区域的笔迹图。每轮最多 12 次，间隔至少 15 秒。即使没有显示提示也会消耗额度。切窗或移动画布取消等待，关闭草稿本即停止。已经发出的请求无法撤回。</p>
+  <p id="cost"></p><p id="rule"></p><p>仅在前台草稿本保存新笔迹并停笔后生效。切窗、平移或缩放会取消等待，关闭草稿本即停止。静默和失败也可能计费，已发出的请求无法撤回。</p>
   <div class="row right"><button id="no" autofocus>取消</button><button class="primary" id="yes">确认开启</button></div>
 </dialog>
 <script src="katex/katex.min.js"></script><script src="bridge-win.js"></script><script src="tutor.js"></script>

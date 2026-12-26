@@ -47,11 +47,19 @@ async function promptBox(title,body,accept='确定',cancel='取消'){
   })
 }
 function failure(err){return promptBox('操作未完成',String(err.message||err),'知道了','')}
+function serializeDoc(value){
+  validate(value)
+  return JSON.stringify(value)
+}
 function save(){
   if(!ready)return
   let n=++saveSeq
   $('status').textContent='保存中…'
-  host('save',{text:JSON.stringify(doc)}).then(()=>{if(n===saveSeq)$('status').textContent='已存到本机'}).catch(()=>{$('status').textContent='保存失败，请存副本'})
+  let text
+  try{text=serializeDoc(doc)}catch(e){$('status').textContent='内容超限，未保存';return}
+  host('save',{text}).then(()=>{if(n===saveSeq)$('status').textContent='已存到本机'}).catch(e=>{
+    if(n===saveSeq){$('status').textContent='保存失败，请检查文件';toast(String(e.message||e))}
+  })
 }
 const canvas=$('canvas'),ctx=canvas.getContext('2d')
 let liveView=null,strokeTool=null,strokeWeight=null
@@ -218,6 +226,10 @@ function output(){
   $('commit').disabled=b.type==='figure'?!b.paths.length:!b.text.trim()||out.classList.contains('invalid')
 }
 function typed(){
+  if($('code').value.length>=80000){
+    $('code').value=draft().text
+    return toast('单条内容过长，请拆分为多条')
+  }
   invalidate();draft().text=$('code').value;manual=!!draft().text;draft().manual=manual
   $('feedback').textContent=manual?'正在手动校对，笔迹不会覆盖输入':''
   output();save()
@@ -366,10 +378,20 @@ function load(s){doc=validate(s);for(let k of fields)$(k).value=doc.meta[k];swit
 async function replace(action){
   try{
     let s
-    if(action==='open'){let str=await host('load');if(!str)return;s=validate(JSON.parse(str))}
-    if((count()||doc.questions.some(d=>has(d.draft))||fields.some(k=>doc.meta[k]!==fresh().meta[k]))&&!await promptBox('替换本机草稿？','当前内容会被替换。如果要保留，请先取消并点「保存副本」。','替换'))return
-    load(s||(action==='new'?fresh():sample()));if(onBoard())boardMode(false)
+    if(action==='open'||action==='history'){let str=action==='history'?await host('history',{kind:'draft'}):await host('load');if(!str)return;s=validate(JSON.parse(str))}
+    if((!ready||action==='history'||count()||doc.questions.some(d=>has(d.draft))||fields.some(k=>doc.meta[k]!==fresh().meta[k]))&&!await promptBox('替换本机草稿？','当前内容会被替换。如果要保留，请先取消并点「保存副本」。','替换'))return
+    const next=s||(action==='new'?fresh():sample())
+    await host('save',{text:serializeDoc(next),checkpoint:true})
+    ready=true
+    load(next)
+    if(onBoard())boardMode(false)
   }catch(e){failure(e)}
+}
+window.recoverInk=kind=>{
+  if(active!==null||exporting||$('dialog').open||scratchPad.drawing)return
+  if(kind==='scratch')return scratchPad.recover()
+  if(scratchPad.open)return toast('请先退出草稿本，再恢复作业')
+  return replace('history')
 }
 for(let action of ['new','sample','open'])$(action).onclick=()=>replace(action)
 let exporting=false
@@ -388,7 +410,7 @@ async function exportFile(format){
       content={format,doc:content}
     }
     $(format==='json'?'save':format).disabled=true
-    const result=await host('export',{format,name:doc.meta.title||'数学作业',text:JSON.stringify(content)})
+    const result=await host('export',{format,name:doc.meta.title||'数学作业',text:format==='json'?serializeDoc(content):JSON.stringify(content)})
     if(result)toast('已保存 '+result)
   }catch(e){failure(e)}
   finally{$(format==='json'?'save':format).disabled=false;exporting=false}
@@ -422,11 +444,11 @@ async function start(){
         try{backup=validate(JSON.parse(raw))}catch{}
         load(backup||fresh());ready=true
         $('status').textContent=backup?'已恢复上次备份':'已打开空白作业'
-        failure(Error('当前作业读取失败。'+(backup?'已恢复上一次备份，请保存副本。':'已打开空白作业。')+
+        failure(Error('当前作业读取失败。'+(backup?'已恢复上一次备份，请保存副本。':'已打开空白作业，可点「快照」选择历史版本。')+
           '\n如有损坏的原文件，已留在 %LOCALAPPDATA%\\InkSuite\\Recovery 目录。'))
         return
       }catch{}
     }
-    load(fresh());$('status').textContent='自动保存未启用';failure(e)
+    load(fresh());$('status').textContent='自动保存未启用';failure(window.inkHost?e:'无法打开原作业，已保留文件。请用「文件 → 恢复作业快照」或打开有效的作业副本。')
   }
 }

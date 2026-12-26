@@ -153,7 +153,7 @@ def assembly(name):
         f'[assembly: Assembly{k}("{v}")]' for k, v in {
             'Title': name, 'Product': 'InkSuite', 'Description': name + ' for Windows',
             'Company': 'lucas-522', 'Copyright': 'Copyright © 2026 lucas-522',
-            'InformationalVersion': VERSION, 'Version': '1.0.0.2', 'FileVersion': '1.0.0.2'
+            'InformationalVersion': VERSION, 'Version': '1.0.0.8', 'FileVersion': '1.0.0.8'
         }.items()))
     return info
 
@@ -166,7 +166,7 @@ def compile_host(dest, test=False):
         dest / 'Microsoft.Web.WebView2.Core.dll', dest / 'Microsoft.Web.WebView2.WinForms.dll']]
     if test:
         run(CSC, *flags, *refs, '/t:exe', '/d:TEST', '/main:InkSuite.Smoke', '/out:' + str(dest / 'Smoke.exe'),
-            assembly('Smoke'), *sorted((WIN / 'host').glob('*.cs')), WIN / 'tests/Smoke.cs')
+            assembly('Smoke'), *sorted((WIN / 'host').glob('*.cs')), *sorted((WIN / 'tests').glob('*.cs')))
         copy(WIN / 'InkTeX.exe.config', dest / 'Smoke.exe.config')
         return
     for name in ['InkTeX', 'InkBoard', 'InkTutor']:
@@ -205,7 +205,8 @@ def build(dest=APP):
             copy(path, res / 'model' / path.name)
     for name in ('anchors', 'bias', 'export', 'limits', 'limittext', 'mixed', 'recognize', 'rows'):
         copy(ROOT / 'apps/InkTeX/src' / (name + '.py'), res / (name + '.py'))
-    for name in ['ai_worker.py', 'answer_text.py', 'bridge.py', 'history.py', 'notice_log.py', 'observe.py']:
+    for name in ['ai_worker.py', 'answer_text.py', 'bridge.py', 'history.py', 'notice_log.py', 'observe.py',
+                 'antigravity_cli.py', 'chat_payload.py', 'ink_mcp.py', 'stream_result.py', 'win_pipe.py']:
         copy(ROOT / 'apps/InkTutor' / name, res / 'tutor' / name)
     copy(WIN / 'worker.py', res / 'worker.py')
     copy(WIN / 'runtime_check.py', res / 'runtime_check.py')
@@ -398,10 +399,13 @@ def verify():
             with z.open('InkSuite/' + name) as f:
                 assert hashlib.file_digest(f, 'sha256').hexdigest() == sha, name
         assert expected == items
-        for bad in ('draft.json','scratch.json','notes.json','auth.json','settings.json','.env','Smoke.exe'):
+        for bad in ('draft.json','scratch.json','notes.json','auth.json','settings.json','.env','Smoke.exe',
+                    'LocalBridge.json','session.json','activity.json','lessons.json','candidate.json','pulse','agy.exe'):
             assert all(Path(name).name != bad for name in items)
         assert all('InkSuite/' + file in items for file in ['InkTeX.exe', 'InkBoard.exe', 'InkTutor.exe',
-            'resources/model/LICENSE', 'ui/katex/LICENSE','licenses/codex.LICENSE','README.txt','THIRD-PARTY.txt'])
+            'resources/model/LICENSE', 'ui/katex/LICENSE','licenses/codex.LICENSE','README.txt','THIRD-PARTY.txt',
+            'resources/tutor/ink_mcp.py','resources/tutor/win_pipe.py','resources/tutor/stream_result.py',
+            'resources/tutor/chat_payload.py','resources/tutor/antigravity_cli.py'])
         print('Verified',len(items),'package entries; no personal data files.')
 
 

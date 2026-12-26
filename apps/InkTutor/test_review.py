@@ -126,6 +126,13 @@ class Reviews(unittest.TestCase):
         self.assertTrue(question.with_suffix('.answered').exists())
         self.assertFalse(bridge.check())
 
+    def test_manual_text_never_reads_draft(self):
+        (self.base/'questions'/'text.txt').write_text('hint?')
+        with patch.object(observe, 'snapshot', side_effect=AssertionError('unexpected draft access')):
+            output = self.observe('--manual')
+        self.assertIn('hint?', output)
+        self.assertNotIn('INK_PNG', output)
+
     def test_keep_pending_if_reply_cannot_be_saved(self):
         ident=self.tap(int(time.time()*1000))
         with patch.object(bridge,'publish',side_effect=OSError('write')):

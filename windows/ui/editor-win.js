@@ -14,7 +14,7 @@
       }
     }
   }
-  window.flushInk=()=>({draft:ready?JSON.stringify(doc):'',scratch:scratchPad.serialize()})
+  window.flushInk=()=>({draft:ready?serializeDoc(doc):'',scratch:scratchPad.serialize()})
   const namedKeys=new Set(['F10','F13','F14','F15','F16','F17','F18','F20'])
   let composing=false
   document.addEventListener('compositionstart',()=>{composing=true},true)
@@ -22,6 +22,7 @@
   window.addEventListener('blur',()=>{composing=false})
   document.addEventListener('keydown',e=>{
     if(composing||e.isComposing||e.keyCode===229||e.altKey||e.metaKey||e.defaultPrevented)return
+    if($('winHistory')?.open){e.stopImmediatePropagation();return}
     if($('winSettings')?.open){
       if(!['Tab','Escape'].includes(e.key)&&!(e.key==='Enter'&&!e.ctrlKey&&!e.shiftKey)){
         const label=/^[a-z]$/i.test(e.key)?e.key.toUpperCase():e.key
@@ -44,7 +45,8 @@
     const field=e.target.closest?.('input:not([type=range]):not([type=checkbox]),textarea,[contenteditable=true]')
     const which=e.key.toLowerCase()
     let action
-    if(e.shiftKey&&e.code==='KeyN')action=()=>window.tabletKey('F16')
+    if(e.shiftKey&&e.code==='KeyH')action=()=>$('historyButton').click()
+    else if(e.shiftKey&&e.code==='KeyN')action=()=>window.tabletKey('F16')
     else if(e.shiftKey&&e.code==='KeyC')action=()=>scratchPad.open?$('sCopy').click():onBoard()?livePanel.copy('latex'):$('copy').click()
     else if(!field&&(which==='z'||which==='y'))action=()=>window.tabletKey(which==='y'||e.shiftKey?'F14':'F13')
     else if(e.key==='Enter')action=()=>window.tabletKey('F15')
@@ -128,5 +130,25 @@
     tutor.id='paperTutor';tutor.title='打开 InkTutor　Ctrl+J'
     tutor.onclick=()=>host('tutor').catch(failure)
     help.before(tutor)
+    const history=elem('button','快照','line')
+    history.id='historyButton'
+    history.title='恢复作业或草稿本快照　Ctrl+Shift+H'
+    const snapshots=document.createElement('dialog')
+    snapshots.id='winHistory'
+    snapshots.setAttribute('aria-labelledby','archiveTitle')
+    snapshots.innerHTML='<h2 id="archiveTitle">恢复历史快照</h2>'+
+      '<p>作业和草稿本各保留最近 12 份快照。选择 JSON 文件并确认后，才会替换当前内容。</p>'+
+      '<div class="row"><button id="historyCancel">取消</button><span class="grow"></span>'+
+      '<button class="line" id="historyDraft">恢复作业</button><button class="primary" id="historyScratch">恢复草稿本</button></div>'
+    document.body.append(snapshots)
+    history.onclick=()=>{
+      if(active!==null||scratchPad.drawing||exporting||$('dialog').open)return
+      $('historyDraft').disabled=scratchPad.open
+      snapshots.showModal()
+    }
+    $('historyCancel').onclick=()=>snapshots.close()
+    $('historyDraft').onclick=()=>{snapshots.close();window.recoverInk('draft')}
+    $('historyScratch').onclick=()=>{snapshots.close();window.recoverInk('scratch')}
+    $('sample').before(history)
   })
 })()

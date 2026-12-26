@@ -8,6 +8,6 @@ test:
 smoke:
 	bash scripts/smoke.sh
 package: build smoke
-	ditto -c -k --keepParent --norsrc dist/InkSuite dist/InkSuite-macOS.zip
+	ditto -c -k --keepParent --norsrc "$${INK_BUILD_DIR:-dist/InkSuite}" "$${INK_ARTIFACT_DIR:-dist}/InkSuite-macOS.zip"
 dmg: build
 	bash scripts/dmg.sh

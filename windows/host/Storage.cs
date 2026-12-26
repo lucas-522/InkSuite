@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
@@ -11,8 +12,9 @@ namespace InkSuite {
 
     internal static class Json {
         static JavaScriptSerializer Serializer() {
-            return new JavaScriptSerializer { MaxJsonLength = 110000000, RecursionLimit = 50 };
+            return new JavaScriptSerializer { MaxJsonLength = 300000000, RecursionLimit = 50 };
         }
+        public static T Decode<T>(string data) { return Serializer().Deserialize<T>(data); }
         public static string Encode(object data) { return Serializer().Serialize(data); }
         public static Map Parse(string text) { return Serializer().Deserialize<Map>(text); }
         public static string Str(this Map data, string key, string fallback = "") {
@@ -47,7 +49,7 @@ namespace InkSuite {
         public static readonly string Ui = Path.Combine(App, "ui");
         public static readonly string Tutor = Path.Combine(Root, "Tutor");
         public static readonly Encoding Utf8 = new UTF8Encoding(false, true);
-        public const int MaxDoc = 50000000;
+        public const int MaxDoc = 128 * 1024 * 1024;
 
         public static string Read(string path, int max = MaxDoc) {
             var file = new FileInfo(path);
@@ -84,15 +86,45 @@ namespace InkSuite {
             catch (UserError) { return ""; }
         }
 
+        static readonly Dictionary<string, DateTime> checkpoints = new Dictionary<string, DateTime>();
+        public static string ArchiveDir(string file) {
+            return Path.Combine(Root, "History", Path.GetFileNameWithoutExtension(file));
+        }
+        // Always archive the previous complete document before a deliberate replacement.
+        // The per-save .bak and damaged-file recovery remain independent of the 12 snapshots.
+        public static void SaveDraft(string file, string text, bool checkpoint = false) {
+            if (String.IsNullOrWhiteSpace(text) || Utf8.GetByteCount(text) > MaxDoc)
+                throw new UserError("内容为空或超过 128 MiB。原稿已保留。");
+            DateTime last, now = DateTime.UtcNow;
+            bool due = checkpoint || !checkpoints.TryGetValue(file, out last) || now - last >= TimeSpan.FromMinutes(5);
+            string folder = ArchiveDir(file);
+            if (due && File.Exists(file) && !recovered.Contains(file)) {
+                Directory.CreateDirectory(folder);
+                string suffix = now.ToLocalTime().ToString("yyyy-MM-dd HH-mm-ss-fffffff", CultureInfo.InvariantCulture)
+                    + "-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                File.Copy(file, Path.Combine(folder, "Ink-" + suffix + ".json"));
+            }
+            Write(file, text, true);
+            if (due) {
+                checkpoints[file] = now;
+                if (Directory.Exists(folder)) try {
+                    var snapshots = Directory.GetFiles(folder, "Ink-*.json")
+                        .Where(s => Regex.IsMatch(Path.GetFileName(s), @"^Ink-\d{4}-\d\d-\d\d \d\d-\d\d-\d\d-\d{7}-[0-9a-f]{8}\.json$"))
+                        .OrderByDescending(s => File.GetCreationTimeUtc(s)).ThenByDescending(s => s, StringComparer.Ordinal);
+                    foreach (var old in snapshots.Skip(12)) File.Delete(old);
+                } catch (IOException) {} catch (UnauthorizedAccessException) {}
+            }
+        }
+
         public static void FlushDraft(string path, string text) {
-            if (text != "" && (recovered.Contains(path) || text != Read(path))) Write(path, text, true);
+            if (text != "" && (recovered.Contains(path) || text != Read(path))) SaveDraft(path, text);
         }
 
         // Keep the previous draft until the new version has reached disk. Never
         // truncate a user-selected destination if generating its replacement fails.
         public static void Write(string path, string text, bool backup = false) {
             var bytes = Utf8.GetBytes(text);
-            if (backup && bytes.Length > MaxDoc) throw new UserError("草稿超过 50 MB，请分成多份作业。");
+            if (backup && bytes.Length > MaxDoc) throw new UserError("草稿超过 128 MiB，请分成多份作业。");
             // Do not rotate corrupt bytes over the good backup on the first write after recovery.
             Write(path, bytes, backup && !recovered.Contains(path));
             recovered.Remove(path);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -10,8 +11,20 @@ namespace InkSuite {
     using Map = Dictionary<string, object>;
     internal sealed class Editor : WebWindow {
         internal bool ScratchOpen { get; private set; }
-        internal bool ActiveScratch { get { return ScratchOpen && Form.ActiveForm == this && Visible && WindowState != FormWindowState.Minimized; } }
+#if TEST
+        internal bool TestForeground;
+#endif
+        internal bool ActiveScratch {
+            get {
+#if TEST
+                if (TestForeground) return ScratchOpen;
+#endif
+                return ScratchOpen && Form.ActiveForm == this && Visible && WindowState != FormWindowState.Minimized;
+            }
+        }
         internal event Action<bool> Stroke;
+        internal string Signal { get; private set; }
+        int scratchSerial;
         internal event Action<bool> ScratchVisibility;
         internal Action ShowTutor;
         readonly Worker local = new Worker("worker.py");
@@ -58,12 +71,25 @@ namespace InkSuite {
         void OnStroke(bool written) {
             if (Stroke != null) Stroke(written && ActiveScratch);
         }
-        internal async Task<Map> Frame() {
+        internal async Task MarkInitial(bool enabled) {
+            if (IsReady && !IsDisposed) await Core.ExecuteScriptAsync("window.scratchPad.markInitial(" + (enabled ? "true" : "false") + ")");
+        }
+        internal async Task<Map> Frame(bool newOnly = false, bool stamp = false) {
+            int serial = scratchSerial;
             if (!ScratchOpen || !Visible || WindowState == FormWindowState.Minimized)
                 throw new UserError("请按 Ctrl+D 打开草稿本，移到想让助教查看的位置。");
-            var frame = Json.Parse(await Core.ExecuteScriptAsync("window.scratchPad.visibleInk()"));
+            var frame = Json.Parse(await Core.ExecuteScriptAsync(newOnly ? "window.scratchPad.visibleInk(true)" : "window.scratchPad.visibleInk()"));
             if (!ScratchOpen || frame == null || frame.Str("png") == "")
                 throw new UserError("当前草稿视口没有可查看的笔迹，请先写几笔。");
+            if (serial != scratchSerial) frame["saved"] = false;
+            if (stamp && frame.Flag("latest") && frame.Flag("saved")) {
+                string source = await Task.Run(() => {
+                    using (var file = new FileStream(Scratch,FileMode.Open,FileAccess.Read,FileShare.Read | FileShare.Delete))
+                    using (var hash = SHA256.Create())
+                        return BitConverter.ToString(hash.ComputeHash(file)).Replace("-","").ToLowerInvariant();
+                });
+                if (serial == scratchSerial) frame["source"] = source;
+            }
             return frame;
         }
         internal async Task<string> Recognize(Map data) {
@@ -113,11 +139,23 @@ namespace InkSuite {
                     break;
                 case "scratchSet":
                     OnStroke(false);
-                    Store.Write(Scratch, data.Str("text"), true);
+                    scratchSerial++;
+                    Store.SaveDraft(Scratch, data.Str("text"), data.Flag("checkpoint"));
+                    Signal = data.Str("signal", "normal");
+                    if (data.Flag("restoring") && ScratchVisibility != null) ScratchVisibility(false);
                     if (data.Flag("ink")) OnStroke(true);
                     break;
                 case "scratchGet": return Store.ReadDraft(Scratch);
-                case "save": Store.Write(Draft, data.Str("text"), true); break;
+                case "save": Store.SaveDraft(Draft, data.Str("text"), data.Flag("checkpoint")); break;
+                case "history":
+                    bool pad = data.Str("kind") == "scratch";
+                    string folder = Store.ArchiveDir(pad ? Scratch : Draft);
+                    Directory.CreateDirectory(folder);
+                    using (var chooser = new OpenFileDialog { Title = pad ? "恢复草稿本快照" : "恢复作业快照",
+                        Filter = "InkSuite 快照 (*.json)|*.json", RestoreDirectory = true, InitialDirectory = folder }) {
+                        if (chooser.ShowDialog(this) == DialogResult.OK) return Store.Read(chooser.FileName);
+                    }
+                    break;
                 case "restore": return Store.ReadDraft(Draft);
                 case "backup": return Store.Recover(data.Flag("scratch") ? Scratch : Draft);
                 case "copy":

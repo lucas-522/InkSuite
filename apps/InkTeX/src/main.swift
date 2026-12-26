@@ -12,8 +12,10 @@ struct Issue: LocalizedError {
 }
 let fm=FileManager.default
 let resources=Bundle.main.resourceURL!
-let support=fm.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("InkSuite",isDirectory:true)
+Installation.start()
+let support=Installation.library
 let strokeURL=support.appendingPathComponent("scratch.stroke")
+let readyURL=support.appendingPathComponent("scratch.ready")
 let visibleURL=support.appendingPathComponent("scratch.pid")
 let scratchURL=support.appendingPathComponent("scratch.json")
 let draft=support.appendingPathComponent("draft.json")
@@ -105,7 +107,7 @@ class App:NSObject,NSApplicationDelegate,WKScriptMessageHandlerWithReply,WKNavig
         web.evaluateJavaScript("window.openInkBoard?.()")
     }
     @objc func tutor() {
-        let url=Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("InkTutor.app")
+        let url=Installation.parent.appendingPathComponent("InkTutor.app")
         NSWorkspace.shared.openApplication(at:url,configuration:NSWorkspace.OpenConfiguration()){ _,error in
             if error != nil {
                 DispatchQueue.main.async {
@@ -117,8 +119,12 @@ class App:NSObject,NSApplicationDelegate,WKScriptMessageHandlerWithReply,WKNavig
     var window:NSWindow!
     var web:WKWebView!
     let queue=DispatchQueue(label:"InkTeX.worker",qos:.userInitiated)
+    @objc func recover(_ sender:NSMenuItem) {
+        let kind = sender.tag == 1 ? "scratch" : "draft"
+        web.evaluateJavaScript("void window.recoverInk?.('\(kind)')")
+    }
     func applicationDidFinishLaunching(_ notification:Notification){
-        try? fm.removeItem(at:strokeURL)
+        invalidateFrame()
         try? fm.removeItem(at:visibleURL)
         let menu=NSMenu()
         func submenu(_ title:String,_ entries:[(String,Selector,String)]) {
@@ -132,6 +138,14 @@ class App:NSObject,NSApplicationDelegate,WKScriptMessageHandlerWithReply,WKNavig
         }
         submenu("InkTeX",[("关于 InkTeX",#selector(orderFrontStandardAboutPanel(_:)),""),("隐藏",#selector(NSApplication.hide(_:)),"h"),("退出 InkTeX",#selector(NSApplication.terminate(_:)),"q")])
         submenu("文件",[("新建作业",#selector(command(_:)),"n"),("打开草稿",#selector(command(_:)),"o"),("保存副本",#selector(command(_:)),"s"),("导出 PDF",#selector(command(_:)),"p"),("关闭窗口",#selector(NSWindow.performClose(_:)),"w")])
+        if let file=menu.items.last?.submenu {
+            file.addItem(.separator())
+            for (index, title) in ["恢复作业快照…","恢复草稿本快照…"].enumerated() {
+                let item=file.addItem(withTitle:title,action:#selector(recover(_:)),keyEquivalent:"")
+                item.target=self
+                item.tag=index
+            }
+        }
         submenu("编辑",[("撤销",Selector(("undo:")),"z"),("重做",Selector(("redo:")),"Z"),("剪切",#selector(NSText.cut(_:)),"x"),("复制",#selector(NSText.copy(_:)),"c"),("粘贴",#selector(NSText.paste(_:)),"v"),("全选",#selector(NSText.selectAll(_:)),"a")])
         submenu("视图",[("切换大黑板",#selector(command(_:)),"b"),("草稿本",#selector(command(_:)),"d"),("放大草稿",#selector(command(_:)),"="),("缩小草稿",#selector(command(_:)),"-"),("草稿显示全部",#selector(command(_:)),"0"),("M6 按键速查",#selector(command(_:)),"/")])
         UserDefaults.standard.register(defaults:["preferLatinX":true])
@@ -175,11 +189,23 @@ class App:NSObject,NSApplicationDelegate,WKScriptMessageHandlerWithReply,WKNavig
     @objc func command(_ sender:NSMenuItem){web.evaluateJavaScript("window.command('\(sender.keyEquivalent)')")}
     // Only the editor can attest that a stroke ended in its active scratch window.
     // Invalidate eligibility as soon as the user changes focus or hides the view.
+    func invalidateFrame() {
+        try? fm.removeItem(at:readyURL)
+        try? fm.removeItem(at:strokeURL)
+    }
+    func windowWillStartLiveResize(_ notification:Notification) {invalidateFrame()}
+    func windowDidEndLiveResize(_ notification:Notification) {
+        web.evaluateJavaScript("window.scratchPad?.syncFrame()")
+    }
     func windowDidResignKey(_ notification:Notification) {try? fm.removeItem(at:strokeURL)}
-    func windowDidMiniaturize(_ notification:Notification) {try? fm.removeItem(at:strokeURL)}
+    func windowDidMiniaturize(_ notification:Notification) {invalidateFrame()}
+    func windowDidDeminiaturize(_ notification:Notification) {
+        web.evaluateJavaScript("window.scratchPad?.syncFrame()")
+    }
     func applicationDidHide(_ notification:Notification) {try? fm.removeItem(at:strokeURL)}
     func applicationDidResignActive(_ notification:Notification) {try? fm.removeItem(at:strokeURL)}
     func applicationWillTerminate(_ notification:Notification) {
+        invalidateFrame()
         try? fm.removeItem(at:visibleURL); try? fm.removeItem(at:strokeURL)
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{true}
@@ -187,6 +213,7 @@ class App:NSObject,NSApplicationDelegate,WKScriptMessageHandlerWithReply,WKNavig
         decisionHandler(action.request.url?.isFileURL==true && action.request.url?.lastPathComponent=="index.html" ? .allow : .cancel)
     }
     func userContentController(_ controller:WKUserContentController,didReceive msg:WKScriptMessage,replyHandler:@escaping(Any?,String?)->Void){
+        guard !Installation.blocked || ["export","copy"].contains((msg.body as? [String:Any])?["op"] as? String ?? "") else {invalidateFrame();replyHandler(nil,"检测到另一个版本，请先保存副本并退出冲突的应用。");return}
         guard msg.frameInfo.isMainFrame,let body=msg.body as? [String:Any],let op=body["op"] as? String else{replyHandler(nil,"无效请求");return}
         func ok(_ s:String=""){replyHandler(s,nil)}
         func fail(_ error:Error){replyHandler(nil,error.localizedDescription)}
@@ -209,40 +236,46 @@ class App:NSObject,NSApplicationDelegate,WKScriptMessageHandlerWithReply,WKNavig
                 UserDefaults.standard.set(size,forKey:"inkWidth");ok();return
             }
             if op=="fullscreen"{window.toggleFullScreen(nil);ok();return}
-            if op=="scratchBusy" {try? fm.removeItem(at:strokeURL);ok();return}
+            if op=="history",let kind=body["kind"] as? String {
+                Archive.select(kind=="draft" ? draft:scratchURL,window:window,reply:replyHandler)
+                return
+            }
+            if op=="scratchBusy" {invalidateFrame();ok();return}
             if op=="scratchVisible", let open=body["open"] as? Bool {
-                try? fm.removeItem(at:strokeURL)
+                invalidateFrame()
                 if open {
-                    try String(ProcessInfo.processInfo.processIdentifier).write(to:visibleURL,atomically:true,encoding:.utf8)
+                    try (String(ProcessInfo.processInfo.processIdentifier)+" "+UUID().uuidString).write(to:visibleURL,atomically:true,encoding:.utf8)
                 } else { try? fm.removeItem(at:visibleURL) }
                 ok();return
             }
             if op=="scratchGet" {
-                ok(fm.fileExists(atPath:scratchURL.path) ? try String(contentsOf:scratchURL,encoding:.utf8) : "")
+                ok(fm.fileExists(atPath:scratchURL.path) ? try Archive.read(scratchURL) : "")
                 return
             }
             if op=="scratchSet",let text=body["text"] as? String {
-                try? fm.removeItem(at:strokeURL)
+                invalidateFrame()
                 let bytes=Data(text.utf8)
-                try bytes.write(to:scratchURL,options:.atomic)
+                try Archive.save(bytes,to:scratchURL,checkpoint:body["checkpoint"] as? Bool == true)
+                guard body["restoring"] as? Bool != true, fm.fileExists(atPath:visibleURL.path), !window.inLiveResize, !window.isMiniaturized else {ok();return}
+                let hash=SHA256.hash(data:bytes).map{String(format:"%02x",$0)}.joined()
+                try hash.write(to:readyURL,atomically:true,encoding:.utf8)
                 if body["ink"] as? Bool == true, NSApp.isActive, window.isKeyWindow, window.isVisible,
                    !window.isMiniaturized, fm.fileExists(atPath:visibleURL.path) {
-                    let hash=SHA256.hash(data:bytes).map{String(format:"%02x",$0)}.joined()
-                    try hash.write(to:strokeURL,atomically:true,encoding:.utf8)
+                    let signal=body["signal"] as? String ?? "normal"
+                    try (hash+" "+signal).write(to:strokeURL,atomically:true,encoding:.utf8)
                 }
                 ok();return
             }
-            if op=="restore" {ok(fm.fileExists(atPath:draft.path) ? try String(contentsOf:draft,encoding:.utf8):"");return}
+            if op=="restore" {ok(fm.fileExists(atPath:draft.path) ? try Archive.read(draft):"");return}
             if op=="save",let str=body["text"] as? String{
-                try Data(str.utf8).write(to:draft,options:.atomic);ok();return
+                try Archive.save(Data(str.utf8),to:draft,checkpoint:body["checkpoint"] as? Bool == true);ok();return
             }
             if op=="copy",let s=body["text"] as? String{NSPasteboard.general.clearContents(); NSPasteboard.general.setString(s,forType:.string);ok();return}
             if op=="load"{
                 let panel=NSOpenPanel();panel.allowedContentTypes=[.json];panel.allowsMultipleSelection=false
                 panel.beginSheetModal(for:window){result in
                     do{guard result == .OK,let url=panel.url else{ok();return}
-                        guard (try url.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0)<50000000 else{throw Issue("草稿过大")}
-                        ok(try String(contentsOf:url,encoding:.utf8))
+                        ok(try Archive.read(url))
                     }catch{fail(error)}
                 };return
             }
@@ -293,7 +326,7 @@ class App:NSObject,NSApplicationDelegate,WKScriptMessageHandlerWithReply,WKNavig
                             try fm.createDirectory(at:dir,withIntermediateDirectories:true)
                             defer{try? fm.removeItem(at:dir)}
                             let bytes=Data(payload.utf8)
-                            if ext=="json"{try bytes.write(to:url,options:.atomic)}
+                            if ext=="json"{try Archive.checked(bytes).write(to:url,options:.atomic)}
                             else{
                                 _=try runPython("export",bytes,dir)
                                 let data=try Data(contentsOf:dir.appendingPathComponent("main."+ext))

@@ -43,7 +43,7 @@ for name in InkTeX InkBoard InkTutor; do
   plutil -lint "$app/Contents/Info.plist"
   case "$name" in
     InkTeX)
-      compile "$src/"{main,PrintComposer}.swift -o "$bin"
+      compile apps/Shared/Installation.swift "$src/"{main,Archive,PrintComposer}.swift -o "$bin"
       runtime "$res"
       "$tmp/icon" "$icons"
       mkdir -p "$res/ui" "$res/model" "$res/py"
@@ -55,16 +55,16 @@ for name in InkTeX InkBoard InkTutor; do
         .build/py/{numpy*,onnxruntime*,PIL,pillow*,packaging*,flatbuffers*,google,protobuf*,sympy*,mpmath*} "$res/py/"
       ;;
     InkBoard)
-      compile "$src/main.swift" -o "$bin"
+      compile apps/Shared/Installation.swift "$src/main.swift" -o "$bin"
       "$tmp/icon" "$icons" --board
       ;;
     InkTutor)
-      compile "$src/"{AI,AutoGate,Automatic,InkReview,Tutor}.swift -o "$bin"
+      compile apps/Shared/Installation.swift "$src/"{AI,Activity,AutoGate,FeedbackPolicy,Automatic,InkReview,LocalBridge,LocalRouting,Requests,RouteGuard,Study,Tutor}.swift -o "$bin"
       runtime "$res"
       cp .build/runtime/codex{,.LICENSE,.NOTICE} "$res/"
       cp packaging/Ratatui.LICENSE "$res/"
       "$tmp/tutor-icon" "$icons"
-      cp "$src/"{ai_worker.py,answer_text.py,bridge.py,history.py,notice_log.py,observe.py,card.html} "$res/"
+      cp "$src/"{ai_worker.py,chat_payload.py,ink_mcp.py,antigravity_cli.py,stream_result.py,answer_text.py,bridge.py,history.py,notice_log.py,observe.py,card.html} "$res/"
       katex "$res/katex"
       ;;
   esac
@@ -73,10 +73,11 @@ for name in InkTeX InkBoard InkTutor; do
   codesign --force --sign - "$app"
   codesign --verify --strict "$app"
 done
+destination="${INK_BUILD_DIR:-dist/InkSuite}"
 # Preserve any other files users may have added to dist/InkSuite.
-mkdir -p dist/InkSuite
+mkdir -p "$destination"
 for name in InkTeX InkBoard InkTutor; do
-  if [[ -e "dist/InkSuite/$name.app" ]]; then mv "dist/InkSuite/$name.app" "$tmp/old-$name.app"; fi
-  mv "$out/$name.app" dist/InkSuite/
+  if [[ -e "$destination/$name.app" ]]; then mv "$destination/$name.app" "$tmp/old-$name.app"; fi
+  mv "$out/$name.app" "$destination/"
 done
-echo "Built dist/InkSuite"
+echo "Built $destination"

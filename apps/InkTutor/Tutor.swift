@@ -40,48 +40,69 @@ class TutorPanel: NSPanel {
 let green=NSColor(srgbRed:0.52,green:0.94,blue:0.78,alpha:1)
 let faint=NSColor(srgbRed:0.72,green:0.83,blue:0.81,alpha:1)
 class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessageHandler {
-    let base=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/InkSuite/Tutor")
+    let bridge=LocalBridge()
+    var route=RouteGuard(keys:Installation.registration?.keys ?? [])
+    var drafts=[RouteTarget:String](),routeButton=NSButton(),painted=false
+    var initialInk=Set<InkReview.Draft.Stroke>()
     var ai=NSButton(), autoButton=NSButton(), busy=false
     var gate=AutoGate(), autoInFlight=false, manualReceipt=false
     var progress="",lastSent=""
     var feedback="", feedbackUntil=Date.distantPast
-    @objc func configure() {
-        guard !busy && captures==0 else { return }
+    var activity:Activity!
+    var book:Notebook!
+    var watched="",inkHint="",session="",pendingRevision=""
+    var stableSince=0.0
+    var queued:Manual?, sendingText=false, captureGeneration=0
+    var studyButton=NSButton(),accept=NSButton(),dismiss=NSButton()
+    var canVote=false,showingHistory=false,localTextPending=false
+    var confirmedProvider:TutorMode?
+    var idle:Bool {!busy && captures==0 && queued==nil}
+    var backupButton=NSButton(), backupAvailable=false
+    @objc func configure() { openSettings(offerBackup:false) }
+    @objc func chooseBackup() {
+        guard backupAvailable, TutorMode.selected.offersGoogleBackup else {return}
+        openSettings(offerBackup:true)
+    }
+    private func openSettings(offerBackup:Bool) {
+        guard idle,routeOK,route.target == .standard else {return}
         gate.stop()
         let defaults=UserDefaults.standard
-        TutorSettings().show(first:!defaults.bool(forKey:"hasSeenSetup"))
+        confirmedProvider=nil
+        backupAvailable=false
+        TutorSettings().show(first:!defaults.bool(forKey:"hasSeenSetup"),offerBackup:offerBackup)
         defaults.set(true,forKey:"hasSeenSetup")
-        lookError=""; err=""; lastFrame=nil;feedback=""
+        if book?.active != nil {book.active=nil;showingHistory=true;temporary("已解除附题，可在辅导设置中重新选择")}
+        lookError=""; err=""; lastFrame=nil;canVote=false
         render()
     }
-    func request(text:String="",png:Data?=nil,automatic:Bool=false) {
-        let mode=TutorMode.selected
-        guard mode != .local, !busy else {return}
-        autoInFlight=automatic;manualReceipt=false
-        busy=true;lookError="";err="";feedback="";render()
-        DispatchQueue.global(qos:.userInitiated).async {
-            let reply=TutorRequest.run(mode:mode,text:text,png:png,automatic:automatic)
-            DispatchQueue.main.async {
-                self.busy=false;self.autoInFlight=false
-                if automatic {self.lastFrame=nil}
-                if automatic && self.gate.remaining==0 {self.temporary("已达本次上限，自动辅导已停止")}
-                switch reply {
-                case .failed(let message):
-                    self.gate.stop()
-                    self.lookError=message
-                case .quiet:
-                    if self.manualReceipt {self.temporary("看过了，继续。")}
-                case .posted:
-                    if !text.isEmpty && self.edit.string.trimmingCharacters(in:.whitespacesAndNewlines)==text {
-                        self.edit.string=""
-                        if self.asking {self.toggleAsk()}
-                    }
-                    self.collapsed=false
-                    self.refresh()
-                }
-                self.render()
-            }
+    @objc func study(){
+        guard idle else {return}
+        guard routeOK,let activity,let book else {return}
+        let ticket=route.epoch
+        let prior=book.current
+        let wasOn=gate.enabled
+        if wasOn {stopAutomatic("")}
+        let dialog=StudyDialog(book:book)
+        dialog.allowSave={[weak self] in
+            guard let self else {throw LocalBridge.Problem.changed}
+            return try self.bridge.authorize(self.route,at:ticket)
         }
+        if let mode=dialog.show(selected:activity.policy.mode,stats:activity.report,online:online && TutorMode.selected != .desktop,localChat:localProfile != nil), ticket==route.epoch,routeOK {
+            let changed=prior?.id != book.active
+            activity.select(mode,changedLesson:changed)
+            if changed {canVote=false;showingHistory=true}
+            lookError=activity.blocked ? "统计无法保存，自动辅导已停用":""
+            lastFrame=nil
+        }
+        if wasOn {temporary("已停止自动辅导，需要时请重新开启")}
+        render()
+    }
+    @objc func vote(_ sender:NSButton){
+        guard canVote, index==items.count-1, !showingHistory,routeOK,let activity else {return}
+        activity.vote(accepted:sender===accept)
+        canVote=false
+        temporary(activity.blocked ? "统计无法保存" : "已记入本机统计")
+        render()
     }
     let web=WKWebView(frame:NSRect(x:16,y:50,width:352,height:150))
     let edit=Question(frame:NSRect(x:0,y:0,width:343,height:65))
@@ -93,12 +114,21 @@ class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessage
     let receipt=Label(labelWithString:"")
     var notice: String {
         if !lookError.isEmpty { return lookError }
+        if queued != nil {return "手动请求已排队，当前回复后优先发送"}
+        if busy && TutorMode.selected == .desktop {return "正在交给 Gemini Mac…"}
+        if busy && TutorMode.selected == .agy {return "Google 直连 · 正在等待 Antigravity 回复…"}
+        if busy && TutorMode.selected.paired {return "等待助手接收并回复，请保持 ink_next 活跃"}
         if busy { return autoInFlight ? (manualReceipt ? "已合并查看，等待回复…" : "正在检查新笔迹…") : "已发送，等待回复…" }
         if feedbackUntil>Date() && !feedback.isEmpty {return feedback}
+        if online && TutorMode.selected.paired && !TutorMode.selected.hasPairing(TutorMode.pairing) {
+            return "助手已断开，请在 AI 中重新配对"
+        }
+        if online && TutorMode.selected == .desktop {return "在 Gemini Mac 确认发送，回复留在 Gemini"}
         if captures>0 { return "正在读取这一屏笔迹…" }
         if mergedUntil>Date() { return "已合并连续点按，沿用上一次查看" }
         if gate.enabled {return progress}
-        if TutorMode.selected == .local && pending>0 {
+        if localProfile != nil && generation==nil {return "仅暂存到所选对话。在原对话说「开始辅导」接入"}
+        if !online && pending>0 {
             return connected ? "已提交 \(pending) 次草稿查看，等待点评" : "草稿已暂存 \(pending) 次，等待本地辅导程序"
         }
         return ""
@@ -111,78 +141,74 @@ class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessage
         }
     }
     func statusLine(){
+        routeButton.title=(localProfile?.title ?? (route.target == .standard ? "通用":"选对话"))+(route.binding == .idle ? " ▾":"")
+        routeButton.isEnabled=idle && route.binding == .idle
+        routeButton.toolTip=generation != nil ? "已由当前对话接管，请先回原对话停止辅导":"选择暂存目标，或切换到通用辅导"
+        guard route.target != nil,let activity,let book else {
+            for b in [ai,autoButton,look,send,ask,studyButton,accept,dismiss] {b.isEnabled=false}
+            backupButton.isHidden=true
+            count.stringValue=route.binding == .unavailable ? "请核对连接":"等待接入"
+            receipt.stringValue="";status.stringValue=""
+            studyButton.title="辅导设置";autoButton.title="自动"
+            return
+        }
         let stamp=(try? base.appendingPathComponent("pulse").resourceValues(forKeys:[.contentModificationDateKey]))?.contentModificationDate
         let on=(stamp?.timeIntervalSinceNow ?? -999) > -110
-        let direct=TutorMode.selected != .local
+        let direct=online
         connected=on || direct
         pending=((try? FileManager.default.contentsOfDirectory(atPath:base.appendingPathComponent("reviews").path)) ?? []).filter{$0.hasPrefix("look-") && $0.hasSuffix(".png")}.count
         let n=((try? FileManager.default.contentsOfDirectory(atPath:base.appendingPathComponent("questions").path)) ?? []).filter{$0.hasSuffix(".txt")}.count
-        let state=direct ? (TutorMode.selected == .api ? "API" : "订阅") : on ? (n>0 ? "待回复" : "辅导中") : (n>0 ? "已暂存" : "未连接")
-        count.stringValue=state+"  ·  "+String(index+1)+" / "+String(items.count)
+        localTextPending=n>0
+        let desktop=direct && TutorMode.selected == .desktop
+        let state=direct ? TutorMode.selected.shortName : on ? (n>0 ? "待回复" : "辅导中") : (n>0 ? "已暂存" : "未连接")
+        let fraction=String(index+1)+"/"+String(items.count)
+        count.stringValue=state.count>7 ? state : state+" · "+fraction
+        count.toolTip=state+" · "+fraction
         receipt.stringValue=notice
+        receipt.toolTip=notice
         receipt.textColor=lookError.isEmpty && connected ? green : NSColor(srgbRed:1,green:0.82,blue:0.57,alpha:1)
-        autoButton.title=gate.enabled ? "停止 · \(gate.remaining)" : "自动"
+        autoButton.title=gate.enabled ? "停止 · \(activity.remaining)" : "自动"
         autoButton.contentTintColor=gate.enabled ? .systemOrange : green
-        autoButton.isEnabled=gate.enabled || (!busy && captures==0)
-        look.title=busy && !autoInFlight ? "等待中" : "看一眼"
-        ai.isEnabled = !busy && captures==0
-        look.isEnabled = !busy || (autoInFlight && -lastTap.timeIntervalSinceNow < InkReview.doubleTap)
-        send.isEnabled = !busy && captures==0
-        edit.isEditable = !busy
-        status.stringValue=err.isEmpty ? (direct ? "仅发送文字    ⇧回车换行    Esc 收起" : on ? "回车发送    ⇧回车换行    Esc 收起" : "本轮未连接，问题将暂存在本机") : err
-    }
-    @objc func lookNow(){
-        if busy {
-            if autoInFlight && -lastTap.timeIntervalSinceNow<InkReview.doubleTap,
-               let frame=try? readFrame(), frame.png==lastFrame?.png {
-                manualReceipt=true;render()
-            }
-            return
-        }
-        feedback=""
-        let pressed=Date()
-        captures+=1;lookError="";mergedUntil = .distantPast
-        statusLine();render()
-        // InkTeX debounces pan/zoom saves for 220 ms. Freeze once, before waiting for a reply.
-        DispatchQueue.main.asyncAfter(deadline:.now()+0.26) { [weak self] in
-            guard let self=self else {return}
-            defer {self.captures-=1;self.statusLine();self.render()}
-            do {
-                let frame=try self.readFrame()
-                self.lastSent=frame.source
-                self.gate.manual(frame.source,now:self.uptime)
-                if frame.matches(self.lastFrame,after:pressed.timeIntervalSince(self.lastTap)) {
-                    self.mergedUntil=Date().addingTimeInterval(2)
-                    return
-                }
-                if TutorMode.selected == .local {
-                    try InkReview.save(frame,base:self.base,pressed:pressed)
-                } else if !self.busy {
-                    self.request(png:frame.png)
-                } else {return}
-                self.lastFrame=frame;self.lastTap=pressed
-                DispatchQueue.main.asyncAfter(deadline:.now()+0.7) { [weak self] in
-                    if self?.lastTap == pressed {self?.lastFrame=nil}
-                }
-            } catch let error as InkReview.Failure {self.lookError=error.rawValue}
-              catch {self.lookError="没能保存这一屏，请重试"}
-        }
+        autoButton.isEnabled=gate.enabled || (!desktop && idle && (localProfile==nil || (generation != nil && bridge.snapshot().1)))
+        ai.isEnabled=idle && route.target == .standard
+        autoButton.toolTip=desktop ? "Gemini Mac 只支持手动交接" : localProfile != nil ? "由原对话启动。此处只暂停或恢复自动看图，不结束对话。":"开启或停止停笔自动辅导"
+        studyButton.isEnabled=idle
+        let current=book.current
+        studyButton.title=current.map {"已附题 · "+String($0.title.prefix(13))} ?? "辅导设置 · 题目与用量"
+        studyButton.toolTip=current.map {"联网附带「\($0.title)」、偏好及最近摘要。点击更改。"} ?? "自动模式、题库、教学偏好和用量"
+        if localProfile != nil {studyButton.toolTip="仅供所选对话使用的题库、教学偏好和本机统计"}
+        accept.isEnabled=canVote && index==items.count-1 && !showingHistory && !busy
+        dismiss.isEnabled=accept.isEnabled
+        // Opening the editor only requires a destination. Sending has separate guards.
+        ask.isEnabled=true
+        look.isEnabled=queued==nil && captures==0 && !(desktop && busy)
+        send.isEnabled=look.isEnabled && !sendingText
+        edit.isEditable = !sendingText && (queued==nil || queued?.frame != nil)
+        let sending=desktop ? "交给 Gemini Mac" : current==nil ? "仅发文字":"文字及本题摘要"
+        status.stringValue=err.isEmpty ? (direct ? sending+"    ⇧回车换行    Esc 收起" : on ? "回车发送    ⇧回车换行    Esc 收起" : "本轮未连接，问题将暂存在本机") : err
     }
     @objc func submit(){
-        guard !busy && captures==0 else {return}
+        guard routeOK,queued==nil && captures==0 && !sendingText else {refresh();return}
         let txt=edit.string.trimmingCharacters(in:.whitespacesAndNewlines)
         if txt.isEmpty { return }
         if txt.count>3500 {err="请将问题缩短至 3500 字以内";statusLine();return}
-        if TutorMode.selected != .local {request(text:txt);return}
+        if online {
+            enqueue(Manual(text:txt,frame:nil,session:nil))
+            return
+        }
         do {
-            let dir=base.appendingPathComponent("questions")
-            try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
-            let name=String(Int(Date().timeIntervalSince1970*1000))+"-"+String(UUID().uuidString.prefix(6))+".txt"
-            try txt.write(to:dir.appendingPathComponent(name),atomically:true,encoding:.utf8)
+            try bridge.write(route,at:route.epoch) { dest in
+                try LocalBridge.post(txt,lesson:localProfile != nil ? book.current:nil,to:dest)
+                if localProfile != nil {
+                    if let g=generation {LocalBridge.withdraw(dest,generation:g)}
+                    _=activity.reserve(automatic:false)
+                }
+            }
             edit.string="";err="";toggleAsk()
         }catch{err="暂存失败，问题仍保留在输入框中";statusLine()}
     }
     @objc func toggleAsk(){
+        guard routeOK else {refresh();return}
         asking.toggle();render()
         if asking {panel.makeKey();panel.makeFirstResponder(edit)}
         else { panel.makeFirstResponder(nil);panel.resignKey() }
@@ -192,7 +218,7 @@ class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessage
     let title=Label(labelWithString:""),body=Label(wrappingLabelWithString:""),count=Label(labelWithString:"")
     var fold=NSButton(),left=NSButton(),right=NSButton(),closeBtn=NSButton()
     var data=Data(), items=[Item](),index=0,collapsed=false
-    lazy var file=base.appendingPathComponent("notes.json")
+    var file:URL {base.appendingPathComponent("notes.json")}
     func button(_ text:String,_ hint:String,_ sel:Selector)-> NSButton{
         let b=NSButton(title:text,target:self,action:sel)
         b.isBordered=false;b.font = .systemFont(ofSize:18,weight:.medium)
@@ -200,7 +226,8 @@ class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessage
         card.addSubview(b);return b
     }
     func applicationDidFinishLaunching(_ n:Notification){
-        try? FileManager.default.createDirectory(at:base,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        try? FileManager.default.createDirectory(at:Installation.standard.appendingPathComponent("Tutor"),withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        GeminiHandoff.clean(before:Date().addingTimeInterval(-180))
         panel.title="InkTutor · 解题提示"
         let menu = NSMenu()
         let editMenu = NSMenu(title:"编辑")
@@ -225,10 +252,37 @@ class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessage
         card.addSubview(web)
         let url=Bundle.main.url(forResource:"card",withExtension:"html")!
         web.loadFileURL(url,allowingReadAccessTo:url.deletingLastPathComponent())
+        setupControls()
+        let v=(NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        panel.setFrameTopLeftPoint(NSPoint(x:v.maxX-403,y:v.maxY-55))
+        refresh()
+        panel.orderFrontRegardless()
+        Timer.scheduledTimer(withTimeInterval:0.55,repeats:true){[weak self] _ in
+            self?.refresh();self?.pollAutomatic()
+        }
+        if !bridge.enabled && !UserDefaults.standard.bool(forKey:"hasSeenSetup") {
+            DispatchQueue.main.async { [weak self] in self?.configure() }
+        }
+    }
+    func setupControls() {
+        routeButton=button("选对话","选择本机对话或通用辅导",#selector(selectRoute))
+        routeButton.font = .systemFont(ofSize:12.5,weight:.semibold)
+        routeButton.contentTintColor=green
         autoButton=button("自动","开启或停止停笔自动辅导，设置接入方式后可用",#selector(toggleAutomatic))
         autoButton.font = .systemFont(ofSize:12.5,weight:.semibold)
-        ai=button("AI","设置订阅或 API Key",#selector(configure))
+        backupButton=button("换用 Google 直连…","选择 Antigravity 作为备用，不会重发上次内容",#selector(chooseBackup))
+        backupButton.font = .systemFont(ofSize:12.5,weight:.semibold)
+        backupButton.contentTintColor=green
+        backupButton.alignment = .left
+        backupButton.isHidden=true
+        ai=button("AI","选择模型服务、桌面应用或本机助手",#selector(configure))
         ai.font = .systemFont(ofSize:13,weight:.bold);ai.contentTintColor=green
+        studyButton=button("辅导设置","更改题目、教学偏好和自动模式",#selector(study))
+        accept=button("采纳","对此条点评标记采纳，仅本机统计",#selector(vote(_:)))
+        dismiss=button("忽略","对此条点评标记忽略，仅本机统计",#selector(vote(_:)))
+        for b in [studyButton,accept,dismiss]{b.font = .systemFont(ofSize:12.5,weight:.medium)}
+        studyButton.alignment = .left
+        studyButton.contentTintColor=green
         ask=button("提问 ＋","展开或收起提问",#selector(toggleAsk))
         look=button("看一眼","查看 InkTeX 草稿本已保存的这一屏笔迹。半秒内重复点按合并。联网时发送给所选服务。",#selector(lookNow))
         look.font = .systemFont(ofSize:13.5,weight:.semibold)
@@ -251,26 +305,27 @@ class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessage
         scroll.isHidden=true;status.isHidden=true;send.isHidden=true
         fold=button("−","收起或展开",#selector(toggle));closeBtn=button("×","关闭提示窗",#selector(quit))
         left=button("‹","上一条",#selector(back));right=button("›","下一条",#selector(next))
-        let v=(NSScreen.main ?? NSScreen.screens[0]).visibleFrame
-        panel.setFrameTopLeftPoint(NSPoint(x:v.maxX-403,y:v.maxY-55))
-        refresh()
-        panel.orderFrontRegardless()
-        Timer.scheduledTimer(withTimeInterval:0.55,repeats:true){[weak self] _ in
-            self?.pollAutomatic();self?.refresh()
-        }
-        if !UserDefaults.standard.bool(forKey:"hasSeenSetup") {
-            DispatchQueue.main.async { [weak self] in self?.configure() }
-        }
     }
     func refresh() {
+        syncRoute()
         let previous=receipt.stringValue
         statusLine()
+        if route.target==nil {
+            let paused=route.binding == .unavailable
+            let heading=paused ? "接入暂停":"选择对话"
+            if items.first?.title != heading {
+                items=[Item(title:heading,body:paused ? "接入配置或在线标记不一致，已暂停收发。请在原对话核对状态。" : "在原对话说「开始辅导」即可接入。点「选对话」可先在本机暂存，或选择通用辅导。")]
+                index=0;render()
+            }
+            return
+        }
+        defer {consumeReplies()}
         if let d=try? Data(contentsOf:file), d != data, let f=try? JSONDecoder().decode(Feed.self,from:d), !f.items.isEmpty {
             if !data.isEmpty, f.items.last?.request_id != nil {collapsed=false;lookError=""}
-            data=d;items=f.items;index=items.count-1
+            data=d;items=f.items;index=items.count-1;canVote=false;showingHistory=false
             render()
         } else if items.isEmpty {
-            items=[Item(title:"草稿点评",body:"在草稿本写一段，点「看一眼」检查推导。需要停笔提示时点「自动」。可随时点 AI 切换接入方式。")]
+            items=[Item(title:"草稿点评",body:localProfile != nil ? "在原对话开始辅导，或先在本机暂存问题。点「看一眼」发送当前画布，文字提问不会带图。" : "在草稿本写一段，点「看一眼」检查推导。点「辅导设置」选择题目、教学偏好和自动模式。需要停笔提示时点「自动」。")]
             render()
         } else if previous != notice { render() }
     }
@@ -279,28 +334,47 @@ class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessage
         let msg=items[index],w:CGFloat=384
         if ready && msg.body != displayed {
             displayed=msg.body
-            web.callAsyncJavaScript("paint(text)",arguments:["text":msg.body],in:nil,in:.page,completionHandler:nil)
+            let epoch=route.epoch
+            web.callAsyncJavaScript("paint(text)",arguments:["text":msg.body],in:nil,in:.page){ [weak self] _ in
+                guard let self,self.route.epoch==epoch,self.displayed==msg.body else {return}
+                self.painted=true;self.web.isHidden=self.collapsed
+            }
         }
         let extra:CGFloat=asking ? 115 : 0
-        let bar:CGFloat=notice.isEmpty ? 0 : 24
-        let h:CGFloat=(collapsed ? 45 : size+87+extra)+bar
+        let backup=backupAvailable && !lookError.isEmpty && idle && route.target == .standard && TutorMode.selected.offersGoogleBackup
+        let bar:CGFloat=notice.isEmpty ? 0 : (backup ? 49:24)
+        let h:CGFloat=(collapsed ? 45 : size+119+extra)+bar
         let orig=panel.frame,vis=(panel.screen ?? NSScreen.screens[0]).visibleFrame
         panel.setFrame(NSRect(x:min(max(orig.minX,vis.minX),vis.maxX-w),y:max(vis.minY,min(orig.maxY,vis.maxY)-h),width:w,height:h),display:true)
-        title.stringValue=msg.title;title.frame=NSRect(x:16,y:h-34,width:w-(collapsed ? 237 : 199),height:22)
+        title.toolTip=msg.title
+        title.stringValue=(showingHistory ? "历史 · " : "")+msg.title
+        if collapsed,let lesson=book?.current {title.stringValue="已附题 · "+lesson.title}
+        if collapsed,let profile=localProfile {title.stringValue=profile.title+(book?.current==nil ? "":" · 已附题")}
+        title.frame=NSRect(x:16,y:h-34,width:w-(collapsed ? 237 : 199),height:22)
         title.lineBreakMode = .byTruncatingTail
+        routeButton.isHidden=collapsed || !bridge.enabled
+        routeButton.frame=NSRect(x:12,y:h-36,width:92,height:28)
+        if !routeButton.isHidden {title.frame=NSRect(x:110,y:h-34,width:93,height:22)}
         autoButton.frame=NSRect(x:collapsed ? w-216 : w-179,y:h-36,width:70,height:28)
         ai.isHidden=collapsed;ai.frame=NSRect(x:w-106,y:h-36,width:35,height:28)
         closeBtn.frame=NSRect(x:w-36,y:h-36,width:28,height:28)
         fold.title=collapsed ? "+" : "−";fold.frame=NSRect(x:w-66,y:h-36,width:28,height:28)
-        web.frame=NSRect(x:16,y:42+extra+bar,width:w-32,height:size)
-        receipt.frame=NSRect(x:17,y:collapsed ? 7 : 43+extra,width:w-32,height:19)
+        web.frame=NSRect(x:16,y:74+extra+bar,width:w-32,height:size)
+        studyButton.frame=NSRect(x:16,y:41+extra+bar,width:233,height:27)
+        accept.frame=NSRect(x:254,y:41+extra+bar,width:52,height:27)
+        dismiss.frame=NSRect(x:315,y:41+extra+bar,width:52,height:27)
+        let receiptY:CGFloat=collapsed ? 7 : 43+extra
+        backupButton.isHidden = !backup
+        backupButton.frame=NSRect(x:16,y:receiptY-3,width:w-32,height:23)
+        receipt.frame=NSRect(x:17,y:receiptY+(backup ? 24:0),width:w-32,height:19)
         receipt.isHidden=bar==0
         count.frame=NSRect(x:17,y:11+extra,width:120,height:18)
         look.frame=NSRect(x:collapsed ? w-143 : 139,y:collapsed ? h-36 : 7+extra,width:71,height:27)
         ask.frame=NSRect(x:213,y:7+extra,width:90,height:27);ask.title=asking ? "收起提问 −" : "提问 ＋"
         left.frame=NSRect(x:w-80,y:6+extra,width:30,height:28);right.frame=NSRect(x:w-44,y:6+extra,width:30,height:28)
         left.isEnabled=index>0;right.isEnabled=index+1<items.count
-        for view in [web,count,left,right,ask] as [NSView] { view.isHidden=collapsed }
+        for view in [web,count,left,right,ask,studyButton,accept,dismiss] as [NSView] { view.isHidden=collapsed }
+        web.isHidden=collapsed || !painted
         scroll.frame=NSRect(x:16,y:42,width:w-32,height:69)
         send.frame=NSRect(x:w-85,y:8,width:70,height:29)
         status.frame=NSRect(x:18,y:12,width:275,height:18)
@@ -313,13 +387,16 @@ class Tutor: NSObject,NSApplicationDelegate,WKNavigationDelegate,WKScriptMessage
     @objc func back(){index=max(0,index-1);render()}
     @objc func next(){index=min(items.count-1,index+1);render()}
 }
+#if !INK_PANEL_TEST
 @main
 enum InkTutorMain {
     static func main() {
         let a=NSApplication.shared
+        Installation.start()
         let delegate=Tutor()
         a.setActivationPolicy(.accessory)
         a.delegate=delegate
         withExtendedLifetime(delegate) { a.run() }
     }
 }
+#endif

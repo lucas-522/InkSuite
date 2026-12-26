@@ -22,7 +22,7 @@ ol,ul{padding-left:1.55em}
 li{padding-left:.3em;margin:.52em 0}
 li::marker{font-weight:bold;color:var(--green)}
 img{display:block;margin:22px auto;max-width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
-img[alt^="API"],img[alt^="订阅"]{width:min(100%,375px)}
+img[alt^="API"],img[alt^="订阅"],img[alt^="直连"],img[alt^="配对"],img[alt^="题库"]{width:min(100%,375px)}
 code{font:94%/1.5 Consolas,"Microsoft YaHei UI",monospace;padding:1px 5px;border-radius:4px;background:#eff5f3;color:#14483f;overflow-wrap:anywhere}
 pre{background:#133f3b;color:#edfff8;border-radius:9px;padding:14px 17px;overflow:auto;font-size:14px;white-space:pre-wrap}
 pre code{color:inherit;background:none;padding:0}

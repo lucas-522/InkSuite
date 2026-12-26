@@ -33,5 +33,15 @@ dist/
 *.onnx
 *.answered
 scratch.pid
+scratch.ready
+scratch.stroke
+activity.json
+lessons.json
+LocalBridge.json
+candidate.json
+*.context
+events/
+session.json
+History/
 *.stamp
 look-*.png
