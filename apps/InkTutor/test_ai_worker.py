@@ -138,10 +138,38 @@ class Providers(unittest.TestCase):
     def test_auto_distinct_and_repeat(self):
         with patch.object(ai,"answer",return_value="留意分母。"):
             self.assertEqual(ai.handle(dict(API,png=IMAGE,automatic=True)), {"ok": True})
-            self.assertEqual(ai.handle(dict(API,png=IMAGE,automatic=True)), {"quiet": True})
+            self.assertEqual(ai.handle(dict(API,png=IMAGE,automatic=True)), {"duplicate": True})
             history = json.loads((self.base/"notes.json").read_text())["items"]
             self.assertEqual(len(history), 1)
             self.assertIn("自动点评",history[0]["title"])
+
+    def test_lesson_only_on_opt_in_and_no_image_for_text(self):
+        lesson = {"title":"case-A", "题目":"example-only", "教学偏好":"一个提示"}
+        req = dict(API, text="hint?", lesson=lesson)
+        self.assertEqual(ai.answer(req), TEXT)
+        parts = json.loads(self.conn.request.call_args.args[2])["input"][0]["content"]
+        self.assertEqual(len(parts), 1)
+        self.assertIn("example-only", parts[0]["text"])
+        ai.answer(dict(API, text="next"))
+        parts = json.loads(self.conn.request.call_args.args[2])["input"][0]["content"]
+        self.assertNotIn("example-only", parts[0]["text"])
+        with patch.object(ai,"answer",return_value="[纠错]检查负号。\n[进展]第二步缺负号"):
+            self.assertEqual(ai.handle(req), {"ok":True,"step":"第二步缺负号","correction":True})
+        note = json.loads((self.base/"notes.json").read_text())["items"][-1]
+        self.assertEqual(note["body"], "检查负号。")
+        self.assertIn("case-A", note["title"])
+
+    def test_contradictory_ack_is_rejected(self):
+        with patch.object(ai,"answer",return_value="[纠错]看过了，继续。"):
+            for auto in (False, True):
+                self.assertIn("error",ai.handle(dict(API,png=IMAGE,automatic=auto)))
+        self.assertFalse((self.base/"notes.json").exists())
+
+    def test_progress_without_notice(self):
+        with patch.object(ai,"answer",return_value="看过了，继续。\n[进展]已列出条件"):
+            result = ai.handle(dict(API, png=IMAGE, lesson={"title":"B"}, automatic=True))
+        self.assertEqual(result, {"quiet":True,"step":"已列出条件"})
+        self.assertFalse((self.base/"notes.json").exists())
 
     def test_missing_cli_fails_closed(self):
         with patch.object(ai,"bundled_cli",return_value=None):

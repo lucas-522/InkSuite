@@ -232,5 +232,5 @@ function makeScratchOCR({paths,view,choose,persist,busy,opened,repaint}){
     if(preview)list.push(['放大或还原预览','sExpand'],['收起预览','sHide'])
     return list
   }
-  return {state,restore,open,close,changed,tool,drag,paint,finish,key,items}
+  return {state,restore,reset,open,close,changed,tool,drag,paint,finish,key,items}
 }

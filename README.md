@@ -17,7 +17,9 @@
 
 ## 安装测试版
 
-[下载 InkSuite v1.0.0-beta.2 · Apple Silicon DMG](https://github.com/lucas-522/InkSuite/releases/download/v1.0.0-beta.2/InkSuite-1.0.0-beta.2-arm64.dmg)　·　[发布说明与 SHA-256 校验文件](https://github.com/lucas-522/InkSuite/releases/tag/v1.0.0-beta.2)
+**1.0.0-beta.8 测试版。** 本版修复选择对话后「提问」按钮仍为灰色的问题。新版支持 Antigravity CLI 主动看图、文字回复和停笔点评。ChatGPT 额度不足时可手动切换。三款应用须整套更新。
+
+[下载 InkSuite v1.0.0-beta.8 · Apple Silicon DMG](https://github.com/lucas-522/InkSuite/releases/download/v1.0.0-beta.8/InkSuite-1.0.0-beta.8-arm64.dmg)　·　[发布说明与 SHA-256 校验文件](https://github.com/lucas-522/InkSuite/releases/tag/v1.0.0-beta.8)
 
 1. 在 Apple Silicon Mac 上使用 macOS 14 或更高版本。打开 DMG，把 **InkSuite 整个文件夹** 拖到右侧「应用程序」，复制完成后推出磁盘映像。
 2. 无需另装 Python、MacTeX 或 Codex CLI。打开 InkTeX 就能离线手写、识别和导出 PDF。升级前请退出旧版并保存 JSON 副本。
@@ -52,29 +54,40 @@ open dist/InkSuite/InkTeX.app
 
 ## 选择辅导方式
 
-首次启动 InkTutor 会弹出配置窗口，也可以点右上角 **AI** 修改。三种模式互斥，失败后不会自动切换服务或补发本机队列。
+首次启动 InkTutor 会弹出配置窗口，也可以点右上角 **AI** 修改。各接入方式互斥，失败后不会自动切换服务或补发本机队列。
 
 | 方式 | 如何启用 | 数据去向 |
 | --- | --- | --- |
 | 仅本机（默认） | 无需账号。需要另行运行[本地辅导程序](docs/InkTutor.md)才能得到回复 | 问题和手动查看请求进入本机队列 |
 | ChatGPT 订阅 | 选择订阅，点击「登录 ChatGPT」，按[登录说明](https://developers.openai.com/codex/auth/)在浏览器完成授权。已有默认 Codex 登录可复用 | 每次独立调用 `codex exec`，受账号权限和 Codex 额度限制 |
 | OpenAI API Key | 输入自己的密钥和支持图像的模型，默认 [gpt-5.4-mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) | 通过 [Responses API](https://developers.openai.com/api/docs/guides/images-vision) 发送，使用 API 账户单独计费 |
+| DeepSeek API | 输入 DeepSeek 密钥，默认 [deepseek-flash](https://api-docs.deepseek.com/zh-cn/guides/vision/) | 直接发送给 DeepSeek，按该服务计费 |
+| Gemini API | 输入 Gemini API 密钥，默认 [gemini-helium](https://ai.google.dev/gemini-api/docs/openai) | 直接发送给 Google，按 API 账户计费 |
+| Gemini Desktop | 安装 Google Gemini Mac，点「看一眼」或提问 | 交给桌面应用，需在 Gemini 确认发送，回复留在 Gemini。仅限手动，不附题 |
+| Google Antigravity · 直连（CLI） | 安装并登录 [Google 官方 CLI](https://antigravity.google/docs/cli/headless/)，选择直连并保存 | InkTutor 主动提交给 Google 并接收回复，使用 CLI 账号额度，关闭额外 AI 积分 |
+| Google Antigravity · 本机 MCP | 在目标客户端配置 [本机 MCP 并配对](docs/InkTutor.md#gemini-desktop-和本机助手) | 助手主动接收并回写，可能使用云端模型 |
+| Qoder 等助手 | 选择对应入口复制配置并配对 | 需支持 stdio MCP、图片和主动取件，配对独立于 Antigravity |
 
-- 自动辅导默认关闭。「提问」发送本次文字，「看一眼」发送草稿本可见范围的笔迹图。关掉草稿本会阻止查看。每次提问相互独立。
+- ChatGPT 订阅或 OpenAI API 请求失败时，点「换用 Google 直连…」可进入备用设置。不会自动重发。详见[切换说明](docs/InkTutor.md#chatgpt-额度不足时换用-google)。
+- 自动辅导默认关闭。「提问」发送本次文字，「看一眼」发送草稿本可见范围的笔迹图。关掉草稿本会阻止查看。API 和订阅请求默认相互独立，外部助手可能保留上下文。可在「辅导设置」建立题目，勾选后同一题的目标、限制、教学偏好和最近 5 条摘要会随联网请求发送。
 - InkTutor 从保存的笔画重绘图片，无需录屏。它不会抓取其他窗口。联网前请移开无关的笔迹。
-- API 密钥保存在 macOS 钥匙串中，可在同一设置页删除。订阅入口由 Codex CLI 管理登录，InkTutor 不读取账号令牌。
+- API 密钥按服务分别保存在 macOS 钥匙串中，可在同一设置页删除。订阅入口由 Codex CLI 管理登录，InkTutor 不读取账号令牌。
 - 模型回复可能包含识别或推理错误。请对照原稿检查上下标、分式、符号以及推导的前提。
 
 ### 停笔时自动点评
 
-1. 选好订阅或 API Key。按 **⌘D** 打开草稿本，再点悬浮窗的「自动」并确认。
-2. 在活动的草稿窗口写一段。停笔约 3.6 秒后，InkTutor 发送当前视口中的笔迹图。平移、缩放和切换窗口会取消等待中的查看。自动请求至少间隔 15 秒，每次开启最多 12 次，手动请求另计。
+1. 选好订阅、Antigravity 直连、API Key 或正在接收请求的 MCP 助手。按 **⌘D** 打开草稿本，再点悬浮窗的「自动」并确认。
+2. 在前台草稿窗口写一段。默认「均衡」停笔约 8 秒后检查，按纠错及连续静默调整间隔，每小时最多 15 次。另有「节省」与「陪练」。切换模式、重启或重新开启会沿用最近一小时用量。平移、缩放和切走窗口会取消等待。
 3. 没有值得提醒的地方时自动点评会保持安静，手动「看一眼」会给出反馈。半秒内的重复查看可合并。**自动请求即使没有显示新提示，也可能产生费用或消耗订阅额度。**
 4. 点「停止」或关闭草稿本可结束本轮。切换设置、请求失败或用完次数也会停止。已发出的请求无法撤回。更多说明见 [InkTutor 指南](docs/InkTutor.md)。
 
+## 可选的本机对话
+
+独立安装默认使用通用辅导。配置了本机对话适配器的用户可以在同一个悬浮窗切换各自的历史、队列、题库和统计。接入由外部对话明确启动，接管期间不调用订阅或 API。注册文件、账号和历史不会随发布包分发。详见 [辅导设置](docs/InkTutor.md)。
+
 ## 本机文件
 
-数据在 `~/Library/Application Support/InkSuite/`。当前作业保存在 `draft.json`，跨作业的草稿本在 `scratch.json`，最近 24 条提示和本机队列在 `Tutor/`。切换作业前请先保存副本。套件使用独立目录，旧版 InkTeX 作业可通过 JSON 副本打开。
+数据在 `~/Library/Application Support/InkSuite/`。当前作业保存在 `draft.json`，跨作业的草稿本在 `scratch.json`，最近 24 条提示和本机队列在 `Tutor/`。「文件」菜单可恢复作业和草稿本快照，各保留最近 12 份。题库和统计保存在 `Tutor/lessons.json` 和 `Tutor/activity.json`。重要作业请另存副本。套件使用独立目录，旧版 InkTeX 作业可通过 JSON 副本打开。
 
 ## 开发与验证
 

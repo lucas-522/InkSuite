@@ -2,7 +2,8 @@ import AppKit
 
 // Route into the same editor process. No second writer for the assignment file.
 let app = NSApplication.shared
-let bundle = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("InkTeX.app")
+Installation.start()
+let bundle = Installation.parent.appendingPathComponent("InkTeX.app")
 let cfg = NSWorkspace.OpenConfiguration()
 cfg.arguments = ["--board"]
 cfg.activates = true

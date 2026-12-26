@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-suite="${INK_SUITE_DIR:-$PWD/dist/InkSuite}"
+suite="${INK_SUITE_DIR:-${INK_BUILD_DIR:-$PWD/dist/InkSuite}}"
+suite="$(cd "$suite" && pwd)"
 res="$suite/InkTeX.app/Contents/Resources"
 tutor="$suite/InkTutor.app/Contents/Resources"
 py="$res/python/bin/python3.13"
