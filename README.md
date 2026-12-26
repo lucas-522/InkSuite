@@ -5,7 +5,11 @@
 </p>
 
 <h1 align="center">InkSuite</h1>
-<p align="center">在 Mac 上手写推导、校对 LaTeX、整理作业。卡住时，把正在写的这几行交给助教看。</p>
+<p align="center">在 Mac 或 Windows 上手写推导、校对 LaTeX、整理作业。卡住时，把正在写的这几行交给助教看。</p>
+
+> **Windows x64 公开预览版**　[安装包 EXE](https://github.com/lucas-522/InkSuite/releases/download/v1.0.0-beta.2-win.2/InkSuite-1.0.0-beta.2-win.2-x64-Setup.exe) · [免安装 ZIP](https://github.com/lucas-522/InkSuite/releases/download/v1.0.0-beta.2-win.2/InkSuite-1.0.0-beta.2-win.2-x64-Portable.zip) · [发布说明与 SHA-256 校验](https://github.com/lucas-522/InkSuite/releases/tag/v1.0.0-beta.2-win.2)
+>
+> [Windows 图文指南](https://github.com/lucas-522/InkSuite/blob/v1.0.0-beta.2-win.2/docs/Windows.md) 介绍数位板连接、板键设置和 AI 接入。程序内按 **F1** 也能查看。安装包尚未签名，请先校验文件。Windows 代码在 [windows 分支](https://github.com/lucas-522/InkSuite/tree/windows) 独立维护，下文介绍 macOS 版。
 
 | 应用 | 用途 | 快捷键 |
 | --- | --- | --- |
