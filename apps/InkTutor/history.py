@@ -4,10 +4,30 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from contextlib import contextmanager
 from notice_log import append_notice
 from typing import Dict, List, Optional, Union
 
-__all__ = ["publish"]
+__all__ = ["publish", "send_lock"]
+
+
+@contextmanager
+def send_lock(directory):
+    """Serialize bridge/worker updates on Windows as well as POSIX."""
+    with (directory / ".send.lock").open("a+b") as stream:
+        if os.name == "nt":
+            import msvcrt
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream, fcntl.LOCK_EX)
+            yield
 
 
 def _normalize_path(path: Union[str, Path]) -> Path:

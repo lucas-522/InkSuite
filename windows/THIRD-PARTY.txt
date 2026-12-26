@@ -1,0 +1,21 @@
+InkSuite for Windows · 第三方声明
+
+InkSuite 原创部分 © 2026 lucas-522，采用 MIT + NO CLAUDE (MITNC-1.0)，完整条款见 LICENSE.txt。
+以下独立组件各自遵循原许可，不因与 InkSuite 一同提供而改变。
+请将本套件内的公式模型用于非商业用途。
+
+Screen2TeX Student 104M · Wei Zhuo (Nanyang Technological University)
+https://huggingface.co/wei2hu0/screen2tex-student-104m/tree/3319cbf24023f005d076999c6cc39e9e6ab71a3a
+CC BY-NC-SA 4.0，署名、非商业性使用、相同方式共享。模型文件保持原样。详见 resources/model/LICENSE 和 README.md。
+https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+
+CPython 3.13.17 Windows 嵌入运行时，PSF 及随附组件许可见 resources/python/LICENSE.txt。
+KaTeX 0.19.1 · MIT · ui/katex/LICENSE
+Microsoft WebView2 SDK 1.0.4443.33 · licenses/WebView2/LICENSE.txt、NOTICE.txt
+ONNX Runtime 1.24.4 · MIT 及关联组件声明见 resources/py/onnxruntime/LICENSE 和 ThirdPartyNotices.txt。
+NumPy 2.5.5、Pillow 13.0.0、FlatBuffers 26.12.11、packaging 26.4、protobuf 7.37.1、SymPy 1.14.0、mpmath 1.3.0 的许可在 resources/py 各包的 .dist-info 目录及 licenses 子目录下。
+Codex CLI 0.179.0 x86_64-pc-windows-msvc · Apache-2.0 · licenses/codex.LICENSE、codex.NOTICE 和 Ratatui.LICENSE。仅附带订阅辅导所用的运行文件，未附带语音引擎。
+NSIS 3.13 用于安装和卸载。组件许可见 licenses/NSIS.txt。
+
+Windows、Microsoft.Ink、.NET Framework、Visual C++ 运行库和 Microsoft Edge WebView2 Runtime 由系统或用户单独提供。InkSuite 与数位板厂商无隶属关系，不分发驱动。
+包版本、下载来源与摘要见 dependencies.json，文件摘要见 FILES.sha256。

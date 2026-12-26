@@ -4,5 +4,8 @@
   },
   "name": "inksuite",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE"
+  "license": "SEE LICENSE IN LICENSE",
+  "devDependencies": {
+    "marked": "18.4.4"
+  }
 }

@@ -3,7 +3,7 @@ import json,time,sys,hashlib,io,base64
 from history import _atomic_write_text
 from pathlib import Path
 from bridge import check,ping,p
-src=Path.home()/'Library/Application Support/InkSuite/scratch.json'
+src=p.parent/'scratch.json'
 last=p/'.ink-state'
 def snapshot():
  raw=src.read_bytes()

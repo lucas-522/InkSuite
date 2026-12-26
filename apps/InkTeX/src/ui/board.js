@@ -91,4 +91,5 @@ start().then(async()=>{
     board.classList.toggle('day',s==='day'||s==='paperDay')
     if(ready)boardMode(s==='board'||s==='day',false)
   }catch{if(ready)boardMode(true,false)}
+  if(window.inkHost)await window.inkHost('ready')
 })

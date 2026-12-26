@@ -1,0 +1,117 @@
+:root{font-family:"Segoe UI","Microsoft YaHei UI",sans-serif}
+textarea,#code,#sCode{font-family:Consolas,"Microsoft YaHei UI",monospace}
+#boardQuestions option,#sDest option{background:var(--bar);color:inherit}
+#board #boardQuestions:focus-visible,#sDest:focus-visible{outline:2px solid var(--mint)}
+#canvas,#scratchCanvas,#penProbe{touch-action:none;overscroll-behavior:contain;-ms-touch-action:none}
+#winSettings{max-width:546px;max-height:calc(100vh - 30px);overflow:auto}
+#winSettings .winTitle,.winReadout,#winSettings label{display:flex;align-items:center;gap:9px}
+#winSettings label{margin:10px 0;cursor:pointer}
+#winSettings input{margin:0;width:16px;height:16px;flex:none;box-shadow:none}
+#winClose{font-size:22px;line-height:1;color:#57756c}
+#winSettings p{font-size:13px;line-height:1.7;background:#eff5f2;border-radius:10px;padding:11px 13px;color:#43625b}
+.winReadout{min-height:36px;font-size:13px;color:#526b68;font-variant-numeric:tabular-nums}
+#deviceProbe{font-weight:600;color:var(--accent)}
+#penProbe{border-radius:12px;display:block;width:100%;cursor:crosshair;background:radial-gradient(circle,#d5fff31b 1px,transparent 1.3px) 0 0/22px 22px #123832}
+#winSettings meter{width:88px;accent-color:#126857}
+#winClear{color:var(--accent)}
+#brand{flex-shrink:0;width:155px}
+#dialogBody .keySheet{white-space:normal}
+#dialogBody .orientation{line-height:1.55}
+#dialogBody .keySheet p{line-height:1.5}
+#sDock{color-scheme:dark}
+#scratch.day #sDock{color-scheme:light}
+@media(max-width:1220px){
+ header{gap:5px;padding-inline:12px}
+ #brand{width:130px}
+ #board .rail{gap:5px}
+ .workspace{padding-inline:14px}
+ .line2{gap:3px}
+ #modes.switch button{padding:5px 8px}
+}
+@media(max-width:1100px){
+ header{padding-inline:8px;gap:4px}
+ header button{padding-inline:6px}
+ #status{max-width:105px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #brand{width:120px;font-size:22px}
+ .line2,.line2 label{white-space:nowrap}
+ #board .dock #feedback{font-size:12px}
+ #board .dock #commit{font-size:13px;padding-inline:9px}
+ #board #recognize svg,#board #commit svg{display:none}
+ #board .dock button{padding-inline:6px}
+}
+@media(max-width:990px){
+ #brand{width:97px;font-size:20px}
+ #brand svg{width:27px}
+ #status{max-width:78px}
+ header button svg{display:none}
+ header #help svg{display:block}
+ main{grid-template-columns:150px minmax(388px,1fr) minmax(245px,1fr)}
+ .workspace{padding-inline:10px}
+ #modes.switch button{padding:5px 6px}
+ .line2 label{gap:0!important;font-size:11px!important}
+ .line2 input[type=checkbox]{width:13px}
+ .previewhead{padding-inline:6px;gap:3px}
+ #board .rail .small{width:29px}
+ #board .rail #widths{padding:0}
+ #board .rail #penSize,#sWidth{width:46px}
+ #board .rail #tipDot,.rail #boardBack svg,.rail #boardNext svg + span{display:none}
+ #board .rail button,.scratchBar button,#sDock button{padding-inline:5px;gap:3px}
+ #board .rail #modes button{padding-inline:5px}
+ #board .rail #boardQuestions{max-width:66px}
+ #board .dock #discard{font-size:11px;padding-inline:2px}
+ #board .dock button{font-size:12px}
+ #board .dock #commit{font-size:12px;padding-inline:5px}
+ #board .dock #editToggle svg,#board .dock #showPreview svg{display:none}
+ #sStatus{max-width:60px}
+}
+@media(max-height:690px){
+ header{height:50px}
+ main{height:calc(100vh - 50px)}
+ .workspace{padding-top:4px}
+ .fields{gap:3px}
+ .fields input{padding-block:5px;margin-top:2px}
+ #dialog{padding:14px 20px}
+ #dialog .keyGrid div{padding-block:4px}
+ #dialog .keyGrid{margin-block:8px}
+ #winSettings{padding:16px 20px}
+}
+@media(forced-colors:active){
+ button{border:1px solid ButtonText}
+ button.active{outline:2px solid Highlight}
+}
+
+
+/* Keep the action bar reachable at 125–200% Windows display scaling. */
+.workspace{scroll-padding-bottom:60px;padding-bottom:0}
+.workspace>.bottom{position:sticky;bottom:0;z-index:2;background:white;flex:none;padding:8px 0 10px;box-shadow:0 -7px 12px #fff}
+.workspace>.pad,.workspace>.heading,.workspace>.line2,.workspace>#editzone{flex-shrink:0}
+#status{max-width:none;flex:none;white-space:nowrap}
+body:not(.onBoard) #toast{z-index:10;bottom:73px}
+#scratch:not([hidden])~#toast{z-index:12;bottom:72px}
+#board .rail #boardQuestions{min-width:85px}
+@media(max-width:960px){
+ #brand{width:auto;margin-right:8px}
+ header button{padding-inline:5px}
+ #board .rail #boardQuestions{min-width:78px}
+ #board .rail #widths{gap:2px}
+ .scratchBar #sStatus{max-width:none}
+ .scratchBar .divider{display:none}
+ .workspace>.bottom{padding-block:6px}
+}
+@media(max-width:865px){
+ header{gap:2px}
+ #brand{font-size:0;gap:0;margin-right:5px}
+ header button{padding-inline:4px}
+ main{grid-template-columns:139px minmax(373px,1fr) minmax(222px,1fr)}
+ .previewhead #count{display:none}
+ #board .rail #widths,.scratchBar #sWidthValue{display:none}
+ #board .dock #discard,#sStatus{display:none}
+}
+@media(max-height:720px){
+ #symbols{gap:4px}
+ #symbols button{font-size:14px;min-width:29px;padding:3px 5px;flex:none}
+ #editzone #code{height:55px}
+ #result:empty{min-height:4px}
+ #dialog.keys{padding:14px 20px}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}

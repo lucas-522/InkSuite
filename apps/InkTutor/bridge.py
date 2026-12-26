@@ -1,14 +1,15 @@
 """Courier for the local tutoring panel. Only a tutor's explicit reply acknowledges a look."""
-import fcntl
+import os
 import json
 from pathlib import Path
 import re
 import sys
 import time
 
-from history import publish
+from history import publish, send_lock
 
-p = Path.home() / "Library/Application Support/InkSuite/Tutor"
+p = (Path(os.environ["LOCALAPPDATA"]) if os.name == "nt" else
+     Path.home() / "Library/Application Support") / "InkSuite/Tutor"
 LOOK = re.compile(r"look-([0-9]{13})-[A-F0-9]{8}")
 ACK = "看过了，继续。"
 MERGE_MS = 500
@@ -52,8 +53,7 @@ def reply(title, body, ids):
     ident = looks[0] if looks else None
     # A second sender cannot race between appending the reply and clearing the request.
     p.mkdir(mode=0o700,parents=True,exist_ok=True)
-    with (p / ".send.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with send_lock(p):
         if not ids:
             # An automatic comment in flight can satisfy the matching manual tap once.
             pending = check()

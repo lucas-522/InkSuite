@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<link rel="stylesheet" href="katex/katex.min.css">
+<link rel="stylesheet" href="tutor.css">
+<title>InkTutor</title>
+</head>
+<body>
+<header>
+  <div><strong>InkTutor</strong><small id="mode"></small></div>
+  <button id="pin" title="窗口置顶" aria-pressed="true">置顶</button><button id="setup">AI 设置</button>
+</header>
+<section id="card">
+  <div class="row"><button id="prev" title="上一条" aria-label="上一条">‹</button><b id="title">数学助教</b><small id="count"></small><button id="next" title="下一条" aria-label="下一条">›</button></div>
+  <main aria-live="polite"></main>
+</section>
+<footer>
+  <div id="feedback" role="status"></div>
+  <div class="row"><button id="scratch">草稿本</button><button id="look">看一眼</button><button id="auto">自动点评</button></div>
+  <div class="row"><textarea id="question" rows="2" maxlength="3500" aria-label="输入问题" placeholder="输入问题，Shift+Enter 换行"></textarea><button class="primary" id="ask">提问</button></div>
+</footer>
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <div class="row guideRow"><h2 id="settingsTitle">选择辅导方式</h2><button id="guide" title="打开离线图文指南">指南 F1</button></div>
+  <select id="choice" aria-label="接入方式"><option value="local">仅本机</option><option value="subscription">ChatGPT 订阅</option><option value="api">OpenAI API Key</option></select>
+  <p id="explain"></p>
+  <div id="subscription" hidden><div class="row"><button id="check">检查状态</button><button id="login">登录 ChatGPT</button></div></div>
+  <div id="api" hidden>
+    <label>模型<input id="model" maxlength="120" spellcheck="false"></label>
+    <label>API Key<input id="key" type="password" maxlength="512" autocomplete="off"></label>
+  </div>
+  <label id="removeLabel" hidden><input type="checkbox" id="remove">删除已保存的 API Key</label>
+  <p id="configStatus" role="status"></p>
+  <div class="row right"><button id="later">取消</button><button class="primary" id="apply">保存</button></div>
+</dialog>
+<dialog id="consent" aria-labelledby="autoTitle">
+  <h2 id="autoTitle">开启本轮自动点评？</h2>
+  <p id="cost"></p><p>仅在前台草稿本停笔约 3.6 秒后，发送当前可见区域的笔迹图。每轮最多 12 次，间隔至少 15 秒。即使没有显示提示也会消耗额度。切窗或移动画布取消等待，关闭草稿本即停止。已经发出的请求无法撤回。</p>
+  <div class="row right"><button id="no" autofocus>取消</button><button class="primary" id="yes">确认开启</button></div>
+</dialog>
+<script src="katex/katex.min.js"></script><script src="bridge-win.js"></script><script src="tutor.js"></script>
+</body></html>

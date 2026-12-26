@@ -27,16 +27,20 @@ const scratchPad=window.scratchPad=(()=>{
     strokes=paths;view=v;recognition.restore(data.recognition)
     if(finite(data.size)&&data.size>=.6&&data.size<=8)size=data.size
   }
+  function serialize(){
+    return loaded?JSON.stringify({version:1,view,size,recognition:recognition.state(),strokes:strokes.map(({p,w})=>({p,w}))}):''
+  }
   function persist(newInk=false){
     clearTimeout(timer)
     if(!loaded)return
     const id=++serial
     $('sStatus').textContent='保存中…'
-    host('scratchSet',{ink:newInk===true,text:JSON.stringify({version:1,view,size,recognition:recognition.state(),strokes:strokes.map(({p,w})=>({p,w}))})})
+    host('scratchSet',{ink:newInk===true,text:serialize()})
       .then(()=>{if(id===serial)$('sStatus').textContent='已存到本机'})
       .catch(()=>{if(id===serial)$('sStatus').textContent='保存失败，请重试'})
   }
   function moved(){
+    if(window.inkHost)host('scratchBusy').catch(()=>{})
     schedule()
     clearTimeout(timer);timer=setTimeout(persist,220)
   }
@@ -93,8 +97,18 @@ const scratchPad=window.scratchPad=(()=>{
       loading=true
       try{
         size=width
-        const raw=await host('scratchGet')
-        if(raw)read(raw)
+        try{
+          const raw=await host('scratchGet')
+          if(raw)read(raw)
+        }catch(err){
+          if(!window.inkHost)throw err
+          const backup=await host('backup',{scratch:true})
+          try{read(backup);toast('已读取上一次草稿本备份')}
+          catch{
+            strokes=[];view=home()
+            toast('无法读取草稿本。原文件如仍存在，已另存到 Recovery 文件夹。')
+          }
+        }
         loaded=true
       }catch(err){failure(err);return}
       finally{loading=false}
@@ -177,17 +191,21 @@ const scratchPad=window.scratchPad=(()=>{
       if(action.mode==='erase')strokes=strokes.filter(s=>!hit(s,...p))
       else{
         const pts=strokes.at(-1).p,last=pts.at(-1)
-        if(!last||Math.hypot(p[0]-last[0],p[1]-last[1])*view.k>.65)pts.push(p)
+        if(!last||Math.hypot(p[0]-last[0],p[1]-last[1])*view.k>.65){
+          pts.push(p)
+          if(action.weight)strokes.at(-1).w=action.weight(e)/view.k
+        }
       }
     }
     schedule()
   }
   pad.onpointerdown=e=>{
-    if(action||e.ctrlKey||![0,1].includes(e.button))return
+    const inverted=e.pointerType==='pen'&&e.button===5
+    if(action||e.ctrlKey||(!inverted&&![0,1].includes(e.button))||window.inkPen?.ignore(e))return
     e.preventDefault();clearTimeout(timer)
     host('scratchBusy').catch(failure)
     document.activeElement?.blur();pad.setPointerCapture(e.pointerId)
-    action={id:e.pointerId,last:local(e),mode:e.button===1||space?'pan':mode}
+    action={id:e.pointerId,last:local(e),mode:inverted?'erase':e.button===1||space?'pan':mode,weight:window.inkPen?.weight(e,size)}
     if(action.mode==='select')recognition.drag(action.last)
     else if(action.mode==='pan')pad.style.cursor='grabbing'
     else{
@@ -270,5 +288,24 @@ const scratchPad=window.scratchPad=(()=>{
       ['放大','sPlus','⌘='],['缩小','sMinus','⌘-'],['恢复原大','sActual'],['显示全部','sFit','⌘0'],
       null,['返回','leaveScratch','⌘D'],keys]
   }
-  return {toggle,get open(){return opened()},get drawing(){return !!action},command,key,items}
+  // Render only visible strokes. Neither the desktop nor the editor UI is sampled.
+  function visibleInk(){
+    if(!opened()||action||!strokes.length||!pad.clientWidth||!pad.clientHeight)return null
+    const w=pad.clientWidth,h=pad.clientHeight,scale=Math.min(2,2048/w,1540/h)
+    const out=document.createElement('canvas')
+    out.width=Math.ceil(w*scale);out.height=Math.ceil(h*scale)
+    const c=out.getContext('2d'),{x,y,k}=view
+    c.fillStyle='white';c.fillRect(0,0,out.width,out.height)
+    c.setTransform(k*scale,0,0,k*scale,x*scale,y*scale)
+    let drawn=false
+    for(const s of strokes){
+      const [l,t,r,b]=s.box
+      if((r+s.w)*k+x<0||(b+s.w)*k+y<0||(l-s.w)*k+x>w||(t-s.w)*k+y>h)continue
+      line(c,s.p,Math.max(1.5/(scale*k),s.w));drawn=true
+    }
+    if(!drawn)return null
+    const [u,v]=strokes.at(-1).p.at(-1)
+    return {png:out.toDataURL().split(',')[1],latest:u*k+x>=0&&u*k+x<w&&v*k+y>=0&&v*k+y<h}
+  }
+  return {toggle,get open(){return opened()},get drawing(){return !!action},command,key,items,serialize,visibleInk}
 })()

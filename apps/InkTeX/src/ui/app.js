@@ -1,6 +1,6 @@
 'use strict'
 const $=id=>document.getElementById(id)
-const host=(op,data={})=>window.webkit.messageHandlers.host.postMessage({op,...data})
+const host=(op,data={})=>window.inkHost?window.inkHost(op,data):window.webkit.messageHandlers.host.postMessage({op,...data})
 const glyphs={
   hand:'M6 12V6a1.6 1.6 0 0 1 3.2 0v5-7a1.6 1.6 0 0 1 3.2 0v7-6a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v7a7 7 0 0 1-7 7h-.6a7 7 0 0 1-5.4-3L2 13a1.6 1.6 0 0 1 2.5-2l1.5 1',
   grip:'M9 6h.1M15 6h.1M9 12h.1M15 12h.1M9 18h.1M15 18h.1',
@@ -54,7 +54,7 @@ function save(){
   host('save',{text:JSON.stringify(doc)}).then(()=>{if(n===saveSeq)$('status').textContent='已存到本机'}).catch(()=>{$('status').textContent='保存失败，请存副本'})
 }
 const canvas=$('canvas'),ctx=canvas.getContext('2d')
-let liveView=null
+let liveView=null,strokeTool=null,strokeWeight=null
 function line(context,pts,w){
   if(!pts.length)return
   context.lineCap=context.lineJoin='round';context.lineWidth=w;context.beginPath()
@@ -116,9 +116,12 @@ function point(ev){
 }
 function trace(ev){
   const b=draft(),p=point(ev)
-  if(tool==='pen'){
+  if(strokeTool==='pen'){
     let stroke=b.paths.at(-1),last=stroke.at(-1)
-    if(!last||Math.hypot(p[0]-last[0],p[1]-last[1])>1.3)stroke.push(p)
+    if(!last||Math.hypot(p[0]-last[0],p[1]-last[1])>1.3){
+      stroke.push(p)
+      if(strokeWeight)b.widths[b.widths.length-1]=strokeWeight(ev)
+    }
   }else{
     for(let j=b.paths.length-1;j>=0;j--){
       const path=b.paths[j]
@@ -130,13 +133,16 @@ function trace(ev){
   }
 }
 canvas.onpointerdown=e=>{
-  if(active!==null||e.button!==0||e.ctrlKey||!ready)return
+  const inverted=e.pointerType==='pen'&&e.button===5
+  if(active!==null||(!inverted&&e.button!==0)||e.ctrlKey||!ready||window.inkPen?.ignore(e))return
+  strokeTool=inverted?'eraser':tool
+  strokeWeight=window.inkPen?.weight(e,width)
   if(onBoard())board.classList.add('inking')
   e.preventDefault();correction(false);document.activeElement?.blur();invalidate();active=e.pointerId;canvas.setPointerCapture(active);remember()
   const r=canvas.getBoundingClientRect()
   normalizeBoard(draft(),projection(r.width,r.height,draft()))
   liveView=projection(r.width,r.height,{paths:[]})
-  if(tool==='pen'){
+  if(strokeTool==='pen'){
     if(draft().type==='figure'&&!draft().paths.length)draft().variableWidth=true
     draft().paths.push([]);draft().widths.push(width)
   }
@@ -151,7 +157,7 @@ canvas.onpointermove=e=>{
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{
   if(active!==e.pointerId)return
   if(e.type==='pointerup')trace(e)
-  active=null;liveView=null;board.classList.remove('inking');inkChanged()
+  active=null;liveView=null;strokeTool=strokeWeight=null;board.classList.remove('inking');inkChanged()
 }
 $('undo').onclick=()=>step(undo,redo);$('redo').onclick=()=>step(redo,undo)
 $('wipe').onclick=()=>{remember();Object.assign(draft(),{paths:[],widths:[]});inkChanged()}
@@ -173,6 +179,7 @@ $('mixed').onchange=e=>{
   else if(e.target.checked)toast('混排试用 · 汉字和公式之间请留一字空隙')
 }
 function readInk(b,autoRows,mixed=$('mixed').checked){
+  if(b.type==='text'&&window.inkHost)return host('recognize',{mode:'text',multi:JSON.stringify({paths:b.paths})})
   const png=inkPNG(b)
   if(b.type==='math'&&mixed)return host('recognize',{mode:'math',png,mixed:true,multi:JSON.stringify({paths:b.paths,png,autoRows})})
   const request=autoRows?{mode:b.type,png:'',multi:JSON.stringify({paths:b.paths,png})}:{mode:b.type,png}
@@ -407,5 +414,19 @@ setWidth(1.9)
 async function start(){
   try{setWidth(Number(await host('penGet')))}catch{}
   try{let data=await host('restore');load(data?JSON.parse(data):fresh());ready=true;$('status').textContent=data?'已恢复草稿':'自动保存到本机'}
-  catch(e){load(fresh());$('status').textContent='自动保存未启用';failure(e)}
+  catch(e){
+    if(window.inkHost){
+      try{
+        const raw=await host('backup')
+        let backup
+        try{backup=validate(JSON.parse(raw))}catch{}
+        load(backup||fresh());ready=true
+        $('status').textContent=backup?'已恢复上次备份':'已打开空白作业'
+        failure(Error('当前作业读取失败。'+(backup?'已恢复上一次备份，请保存副本。':'已打开空白作业。')+
+          '\n如有损坏的原文件，已留在 %LOCALAPPDATA%\\InkSuite\\Recovery 目录。'))
+        return
+      }catch{}
+    }
+    load(fresh());$('status').textContent='自动保存未启用';failure(e)
+  }
 }

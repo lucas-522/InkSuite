@@ -43,7 +43,7 @@ def detokenize(tokens):
 
 class Engine:
     def __init__(self):
-        self.vocab=json.loads((model/'vocab.json').read_text())['tokens']
+        self.vocab=json.loads((model/'vocab.json').read_text(encoding='utf-8'))['tokens']
         self.chi=self.vocab.index(r'\chi')
         self.latin_x=self.vocab.index('x')
         opts=ort.SessionOptions()
@@ -78,7 +78,8 @@ class Engine:
         if not ans:raise ValueError('未能辨认，请重写或手动输入')
         return ans
 
-def recognize_payload(data,prefer_x=True):
+def recognize_payload(data,prefer_x=True,engine_factory=None):
+    make_engine = engine_factory or Engine
     from rows import group_strokes,render_row
     from limits import join_limits,normalize_math
     if len(data)>16000000:raise ValueError('笔迹太长，请分段识别')
@@ -90,10 +91,10 @@ def recognize_payload(data,prefer_x=True):
         groups=group_strokes(paths,widths) if req.get("autoRows",True) else [list(range(len(paths)))]
         if req.get("han"):
             from mixed import recognize_mixed
-            engine=Engine()
+            engine=make_engine()
             return recognize_mixed(paths,widths,groups,req["han"],lambda ids:engine.run(render_row(paths,widths,ids),prefer_x))
         if len(groups)>1:
-            engine=Engine()
+            engine=make_engine()
             rows=[]
             for i,group in enumerate(groups,1):
                 try:
@@ -104,7 +105,7 @@ def recognize_payload(data,prefer_x=True):
             return join_limits(rows,groups,paths,widths)
         data=req['png']
     im=Image.open(io.BytesIO(base64.b64decode(data,validate=True)),formats=['PNG'])
-    return normalize_math(Engine().run(im,prefer_x))
+    return normalize_math(make_engine().run(im,prefer_x))
 
 if __name__=='__main__':
     try:

@@ -1,0 +1,8 @@
+@page { size: A4; margin: 0 }
+html,body{font-family:"SimSun","Microsoft YaHei",serif}
+h1,h2,footer,aside{font-family:"Microsoft YaHei","Segoe UI",sans-serif}
+@media print{
+  body{zoom:1.329}
+  article{break-inside:avoid;break-after:page;print-color-adjust:exact}
+  article:last-child{break-after:auto}
+}
